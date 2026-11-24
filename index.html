@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V39</title>
+<title>KV Axonometria — Beta V40</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -171,6 +171,13 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
 
 [hidden]{display:none!important}
 
+
+/* V40: painel de controles cerca de 12% menor (textos, ícones e campos), lista de versões mais compacta */
+.side>.tabs,.side>.scroll{zoom:.88}
+#verList .saved-item input[type=text]{min-height:40px;font-size:13px}
+#verList .saved-item button.icon{width:34px;min-width:34px;height:34px;min-height:34px;padding:0}
+#verList .saved-item button.icon svg.i{width:16px;height:16px}
+#verList .saved-item{align-items:center}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/earcut@2.2.4/dist/earcut.min.js"></script>
@@ -244,7 +251,7 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
   <!-- VISTA -->
   <section class="panel" id="p-vista" role="tabpanel" aria-labelledby="tab-vista">
     <h2>Versões da vista</h2>
-    <p class="hint">Cada versão guarda só o ângulo, o zoom e quais layers estão ligados. Estilo e recorte são comuns a todas. Tudo é salvo no projeto do Giraffe e aparece para quem abrir o app no mesmo projeto.</p>
+    <p class="hint">Cada versão guarda o seu ângulo, zoom, layers ligados, estilo e área do modelo (o recorte da imagem é comum a todas). Tudo é salvo no projeto do Giraffe e aparece para quem abrir o app no mesmo projeto.</p>
     <div class="list" id="verList"></div>
     <p class="hint save-status" id="saveStatus" aria-live="polite"></p>
     <div class="row"><button id="btnSaveProj">Enviar agora</button><button id="btnPullProj">Receber agora</button></div>
@@ -412,15 +419,16 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V39 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V40 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V39 */
-/* V39: SVG publicado para o Pranchas usava preenchimento par-ímpar nas faces agrupadas — faces sobrepostas
+/* KV Axonometria — Beta V40 */
+/* V40: painel da direita ~12% menor; botões da lista de versões compactos.
+   V39: SVG publicado para o Pranchas usava preenchimento par-ímpar nas faces agrupadas — faces sobrepostas
    do mesmo tom se anulavam e 'sumiam' no Pranchas (PNG/SVG exportados não eram afetados).
    V38: Área do modelo (e a linha do limite) passa a ser de cada vista (cópias herdam e compartilham o limite
    desenhado); ao abrir, alterações locais antigas não sobrescrevem o que já está salvo no projeto.
@@ -499,7 +507,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V39';
+const VERSION = 'V40';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
