@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V40</title>
+<title>KV Axonometria — Beta V41</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -338,7 +338,7 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
       <select id="colorMode"><option value="paleta">Por layer (paleta)</option><option value="giraffe">Cores do Giraffe, por layer</option><option value="uso">Por uso</option></select></div></div>
 
     <h2>Linhas e faces</h2>
-    <label class="check"><input type="checkbox" id="perfilOn" checked>Perfil padrão (contorno mais grosso em todos os layers)</label>
+    <label class="check"><input type="checkbox" id="perfilOn" checked>Perfil padrão — desligado, os layers que seguem o padrão ficam sem perfil (os personalizados mantêm o seu)</label>
     <div class="field"><label for="contourW">Perfil padrão</label><div class="ctl"><input type="range" id="contourW" min="0" max="6" step="0.1"><input type="number" id="contourWN" min="0" max="12" step="0.1" aria-label="Espessura do perfil"></div></div>
     <label class="check"><input type="checkbox" id="perfilGroup" checked>Perfil só no contorno do conjunto (varandas e volumes encostados não recebem perfil)</label>
     <label class="check"><input type="checkbox" id="mergeCoplanar" checked>Sem linhas de junção entre faces no mesmo plano e da mesma cor</label>
@@ -419,15 +419,17 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V40 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V41 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V40 */
-/* V40: painel da direita ~12% menor; botões da lista de versões compactos.
+/* KV Axonometria — Beta V41 */
+/* V41: Perfil padrão desligado tira o perfil de todos os layers no padrão (inclusive dentro de conjuntos);
+   só layers com perfil personalizado mantêm o seu.
+   V40: painel da direita ~12% menor; botões da lista de versões compactos.
    V39: SVG publicado para o Pranchas usava preenchimento par-ímpar nas faces agrupadas — faces sobrepostas
    do mesmo tom se anulavam e 'sumiam' no Pranchas (PNG/SVG exportados não eram afetados).
    V38: Área do modelo (e a linha do limite) passa a ser de cada vista (cópias herdam e compartilham o limite
@@ -507,7 +509,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V40';
+const VERSION = 'V41';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1494,7 +1496,9 @@ function render(fast = false) {
     // arestas (desenhadas uma vez só, depois das faces, só onde visíveis)
     if (!fast) {
       // perfil individual do layer sempre vale; sem individual, o conjunto usa o do layer de maior volume (ou o padrão)
-      const pf = (L.contourW != null || st.perfilGroup === false) ? perfilOf(it.lk) : perfilOf(domOf.get(gid).lk); const wS = pf.w, wI = L.strokeW; const c = L.stroke, dash = L.dash;
+      // perfil personalizado do layer sempre vale; layers no padrão seguem o Perfil padrão (desligado = sem perfil),
+      // e no conjunto usam espessura/cor do layer de maior volume só quando o padrão está ligado
+      const pf = (L.contourW != null || st.perfilGroup === false || st.perfilOn === false) ? perfilOf(it.lk) : perfilOf(domOf.get(gid).lk); const wS = pf.w, wI = L.strokeW; const c = L.stroke, dash = L.dash;
       const H0 = st.hid || {}; const hOn = L.hidMode ? L.hidMode === 'on' : !!H0.on; const hW = L.hidW ?? H0.w ?? 0.5;
       const hz = hOn && hW > 0 ? { c: L.hidC || H0.color || '#8E9196', w: hW, dash: H0.dash || 'dash' } : null;
       const cw = st.cut?.lineW; const E = (a, b, z0, z1, sil, fs, cut, back) => { if (back && !hz) return; if (c === 'none' && !hz) return; if (wS <= 0 && wI <= 0 && !hz) return; edges.push({ a: [a[0], a[1], z0], b: [b[0], b[1], z1], c, wS: cut && cw != null && cw !== '' ? +cw : wS, wI, sil, cut, back, hz, dash, pc: cut && st.cut?.lineC ? st.cut.lineC : pf.c, pdash: cut ? 'solid' : pf.dash, g, fs: fs.filter(Boolean) }); };
