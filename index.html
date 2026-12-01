@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V48</title>
+<title>KV Axonometria — Beta V50</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -421,14 +421,19 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V48 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V50 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V48 */
+/* KV Axonometria — Beta V50 */
+/* V50: sombra sobre volumes no SVG publicado = polígono único (união real), com fill-opacity no próprio path — no Pranchas não fica mais escura nem com falhas.
+   V49 (anterior): */
+/* V49: formas côncavas (lajes em L/U, pátios) decompostas em partes convexas — sombra sobre volumes sem biblioteca de polígonos;
+   peças contidas descartadas (lajes empilhadas); sombra de cada face = 1 path (nonzero).
+   V48 (anterior): */
 /* V48: sombra sobre os volumes 7–13× mais rápida (sem união de polígonos; recorte direto em faces convexas; sombra de volume convexo = 1 polígono; filtro pela faixa de sombra).
    V47 (anterior): */
 /* V47: linhas elevadas quebravam o cálculo da sombra e o desenho sumia; sombra sobre os volumes isolada em try/catch.
@@ -524,7 +529,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V48';
+const VERSION = 'V50';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1345,11 +1350,32 @@ function* bldgShadowsGen(prisms, trees, noCast, sun, key, meshes = [], flatsHi =
     for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 1e-9) up.pop(); up.push(p); }
     lo.pop(); up.pop(); return lo.concat(up); };
   const isConvex = (r) => { const n = r.length; if (n < 3) return false; let sg = 0; for (let i = 0; i < n; i++) { const a = r[i], b = r[(i + 1) % n], c = r[(i + 2) % n]; const x = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); const l = Math.hypot(b[0] - a[0], b[1] - a[1]) * Math.hypot(c[0] - b[0], c[1] - b[1]); if (Math.abs(x) <= 1e-6 * l) continue; const s = Math.sign(x); if (!sg) sg = s; else if (s !== sg) return false; } return true; };
+  const ccw = (r) => (sArea(r) < 0 ? r.slice().reverse() : r);
+  // V49: formas côncavas (L, U, pátio) viram partes convexas (triangulação + junção Hertel–Mehlhorn), com cache por polígono
+  const CPX = new Map();
+  const convexParts = (poly) => {
+    if (poly.length === 1 && isConvex(poly[0])) return [ccw(poly[0])];
+    const ck = poly; if (CPX.has(ck)) return CPX.get(ck);
+    const flat = [], holes = [], pts = []; poly.forEach((r, ri) => { if (ri) holes.push(pts.length); r.forEach((p) => { flat.push(p[0], p[1]); pts.push(p); }); });
+    let ids = []; try { ids = window.earcut(flat, holes.length ? holes : null, 2); } catch (e) { ids = []; }
+    let parts = []; for (let t = 0; t + 2 < ids.length; t += 3) { let tri = [ids[t], ids[t + 1], ids[t + 2]]; if (sArea(tri.map((i) => pts[i])) < 0) tri = [tri[0], tri[2], tri[1]]; if (Math.abs(sArea(tri.map((i) => pts[i]))) > 1e-6) parts.push(tri); }
+    const key2 = (i) => pts[i][0].toFixed(4) + ',' + pts[i][1].toFixed(4); // vértices repetidos (furos) contam como o mesmo ponto
+    let merged = true;
+    while (merged) { merged = false;
+      for (let i = 0; i < parts.length && !merged; i++) for (let j = i + 1; j < parts.length && !merged; j++) {
+        const A = parts[i], B = parts[j];
+        for (let a = 0; a < A.length && !merged; a++) { const a0 = key2(A[a]), a1 = key2(A[(a + 1) % A.length]);
+          for (let b = 0; b < B.length; b++) { if (key2(B[b]) !== a1 || key2(B[(b + 1) % B.length]) !== a0) continue;
+            const Ai = [...A.slice((a + 1) % A.length), ...A.slice(0, (a + 1) % A.length)]; // começa em a1 … termina em a0
+            const Bi = [...B.slice((b + 1) % B.length), ...B.slice(0, (b + 1) % B.length)]; // começa em a0 … termina em a1
+            const M = [...Ai, ...Bi.slice(1, -1)];
+            if (isConvex(M.map((k) => pts[k]))) { parts[i] = M; parts.splice(j, 1); merged = true; } break; } } } }
+    const res = parts.map((P) => P.map((k) => pts[k])); CPX.set(ck, res); return res; };
   // faixa de sombra: q ao longo da sombra, p perpendicular
   const vl = Math.hypot(vx, vy); const qx = vx / vl, qy = vy / vl, px = -qy, py = qx;
   const PQ = (pts) => { let p0 = Infinity, p1 = -Infinity, q0 = Infinity, q1 = -Infinity; for (const p of pts) { const a = p[0] * px + p[1] * py, b = p[0] * qx + p[1] * qy; if (a < p0) p0 = a; if (a > p1) p1 = a; if (b < q0) q0 = b; if (b > q1) q1 = b; } return { p0, p1, q0, q1 }; };
   const lit = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return l > 1e-3 && (dy / l) * sx + (-dx / l) * sy > 1e-3; };
-  const cas = []; prisms.forEach((it, i) => { if (!noCast[it.lk]) cas.push({ it, i, z1: it.z1, bb: itemBBox(it), pq: PQ(it.poly[0]), cvx: it.poly.length === 1 && isConvex(it.poly[0]) }); });
+  const cas = []; prisms.forEach((it, i) => { if (!noCast[it.lk]) cas.push({ it, i, z1: it.z1, bb: itemBBox(it), pq: PQ(it.poly[0]), parts: null }); });
   const trs = trees.filter((t) => !noCast[t.lk] && !t.noCanopy).map((t) => ({ t, tree: true, z1: t.zc + t.r, bb: { minx: t.pos[0] - t.r, maxx: t.pos[0] + t.r, miny: t.pos[1] - t.r, maxy: t.pos[1] + t.r }, pq: PQ([[t.pos[0] - t.r, t.pos[1] - t.r], [t.pos[0] + t.r, t.pos[1] - t.r], [t.pos[0] + t.r, t.pos[1] + t.r], [t.pos[0] - t.r, t.pos[1] + t.r]]) }));
   const all = cas.concat(trs);
   // grade espacial do alcance da sombra até o chão
@@ -1367,35 +1393,36 @@ function* bldgShadowsGen(prisms, trees, noCast, sun, key, meshes = [], flatsHi =
     const geoms = []; const add = (rings2) => { if (rings2[0].length >= 3 && area2(rings2[0]) > 1e-4) geoms.push(rings2); };
     for (const c of cs) {
       if (c.tree) { const t = c.t; const C = [t.pos[0], t.pos[1], t.zc]; if (sd(C) <= t.r * 0.3) continue; const u1n = Math.hypot(L3[0], L3[1]) || 1; const u1 = [L3[1] / u1n, -L3[0] / u1n, 0]; const u2 = [L3[1] * u1[2] - L3[2] * u1[1], L3[2] * u1[0] - L3[0] * u1[2], L3[0] * u1[1] - L3[1] * u1[0]];
-        const ring = []; for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, cs_ = Math.cos(a) * t.r, sn = Math.sin(a) * t.r; ring.push(proj([C[0] + u1[0] * cs_ + u2[0] * sn, C[1] + u1[1] * cs_ + u2[1] * sn, C[2] + u1[2] * cs_ + u2[2] * sn])); } add([ring]); continue; }
-      const it = c.it; const r = it.poly[0]; const m = r.length;
-      if (c.cvx) { // volume convexo: envoltória convexa dos vértices do volume já recortado pelo plano
+        const ring = []; for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, cs_ = Math.cos(a) * t.r, sn = Math.sin(a) * t.r; ring.push(proj([C[0] + u1[0] * cs_ + u2[0] * sn, C[1] + u1[1] * cs_ + u2[1] * sn, C[2] + u1[2] * cs_ + u2[2] * sn])); } add([ccw(ring)]); continue; }
+      const it = c.it; if (!c.parts) c.parts = convexParts(it.poly);
+      for (const r of c.parts) { const m = r.length; // cada parte convexa: envoltória convexa dos vértices já recortados pelo plano
         const pts = []; const B = new Array(m), T = new Array(m), sB = new Array(m), sT = new Array(m);
         for (let i = 0; i < m; i++) { B[i] = [r[i][0], r[i][1], it.z0]; T[i] = [r[i][0], r[i][1], it.z1]; sB[i] = sd(B[i]) - EPS; sT[i] = sd(T[i]) - EPS; }
         const cut = (P, Q, sp, sq) => { const t = sp / (sp - sq); pts.push(proj([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1]), P[2] + t * (Q[2] - P[2])])); };
         for (let i = 0; i < m; i++) { const j = (i + 1) % m;
           if (sB[i] >= 0) pts.push(proj(B[i])); if (sT[i] >= 0) pts.push(proj(T[i]));
           if ((sB[i] >= 0) !== (sB[j] >= 0)) cut(B[i], B[j], sB[i], sB[j]); if ((sT[i] >= 0) !== (sT[j] >= 0)) cut(T[i], T[j], sT[i], sT[j]); if ((sB[i] >= 0) !== (sT[i] >= 0)) cut(B[i], T[i], sB[i], sT[i]); }
-        if (pts.length >= 3) add([hull(pts)]); continue; }
-      // não convexo: cobertura (com vazios) + fachadas voltadas para o sol
-      const outer = clip3(r.map((p) => [p[0], p[1], it.z1]));
-      if (outer.length >= 3) add([outer, ...it.poly.slice(1).map((rr) => clip3(rr.map((p) => [p[0], p[1], it.z1]))).filter((rr) => rr.length >= 3)].map((rr) => rr.map(proj)));
-      for (const rr of it.poly) for (let i = 0; i < rr.length; i++) { const p = rr[i], q = rr[(i + 1) % rr.length]; if (!lit(p, q)) continue;
-        const f3 = clip3([[p[0], p[1], it.z0], [q[0], q[1], it.z0], [q[0], q[1], it.z1], [p[0], p[1], it.z1]]); if (f3.length >= 3) add([f3.map(proj)]); } }
+        if (pts.length >= 3) add([hull(pts)]); }
+    }
     return geoms;
   };
-  // recorte por face convexa (Sutherland–Hodgman): sem união — a opacidade do grupo já evita escurecer duas vezes onde as sombras se sobrepõem
-  const ccw = (r) => (sArea(r) < 0 ? r.slice().reverse() : r);
+  // recorte em partes convexas da face (Sutherland–Hodgman), sem biblioteca de polígonos. Peças contidas em outra são descartadas
+  // (ex.: lajes empilhadas — a laje logo acima já cobre o que as de cima sombreariam). Todas as peças ficam no mesmo sentido:
+  // no desenho viram um único path (regra nonzero = união visual, sem emendas).
   const clipConvex = (subj, C) => { let o = subj; for (let i = 0; i < C.length && o.length; i++) { const A = C[i], B = C[(i + 1) % C.length]; const inp = o; o = [];
       const sd2 = (P) => (B[0] - A[0]) * (P[1] - A[1]) - (B[1] - A[1]) * (P[0] - A[0]);
       for (let j = 0; j < inp.length; j++) { const P = inp[j], Q = inp[(j + 1) % inp.length]; const sp = sd2(P), sq = sd2(Q); if (sp >= 0) o.push(P); if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); o.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]); } } } return o; };
-  const recvOf = (rings) => { const R = rings.map((r) => (r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] ? r.slice(0, -1) : r)); return { rings: R, cvx: R.length === 1 && isConvex(R[0]) ? ccw(R[0]) : null, bb: bboxOf(R[0]) }; };
-  const clipTo = (geoms, rv) => {
-    if (rv.cvx) { const res = []; for (const g of geoms) { const gb = bboxOf(g[0]); if (gb.minx >= rv.bb.maxx || gb.maxx <= rv.bb.minx || gb.miny >= rv.bb.maxy || gb.maxy <= rv.bb.miny) continue;
-        const o = clipConvex(g[0], rv.cvx); if (o.length < 3 || area2(o) < 0.02) continue; const hs = g.slice(1).map((h) => clipConvex(h, rv.cvx)).filter((h) => h.length >= 3 && area2(h) > 1e-4); res.push([o, ...hs].map(cl)); } return res; }
-    const gs = geoms.filter((g) => { const gb = bboxOf(g[0]); return !(gb.minx >= rv.bb.maxx || gb.maxx <= rv.bb.minx || gb.miny >= rv.bb.maxy || gb.maxy <= rv.bb.miny); }); if (!gs.length) return [];
-    return inter(rv.rings.map(cl), uni(gs.map((g) => g.map(cl)))).filter((pp) => area2(pp[0]) > 0.02); };
-  const finish = (k, geoms, recvRings, fr) => { if (!geoms.length) return; try { const r = clipTo(geoms, recvOf(recvRings)); if (r.length) out.set(k, fr ? { mp: r, fr } : r); } catch (e) { SHJ.errs = (SHJ.errs || 0) + 1; if (SHJ.errs < 4) log('Sombra: face ignorada (' + e.message + ')', true); } };
+  const inside = (pc_, C) => { for (const P of pc_) for (let i = 0; i < C.length; i++) { const A = C[i], B = C[(i + 1) % C.length]; if ((B[0] - A[0]) * (P[1] - A[1]) - (B[1] - A[1]) * (P[0] - A[0]) < -1e-6) return false; } return true; };
+  const clipTo = (geoms, rings) => {
+    const R = rings.map((r) => (r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] ? r.slice(0, -1) : r));
+    const parts = convexParts(R).map((p) => ({ p, bb: bboxOf(p) })); let pieces = [];
+    for (const g of geoms) { const gb = bboxOf(g[0]);
+      for (const P of parts) { if (gb.minx >= P.bb.maxx || gb.maxx <= P.bb.minx || gb.miny >= P.bb.maxy || gb.maxy <= P.bb.miny) continue;
+        const o = clipConvex(g[0], P.p); if (o.length >= 3) { const ar = sArea(o); if (ar > 0.01) pieces.push({ o, ar }); } } }
+    pieces.sort((a, b) => b.ar - a.ar); const keep = [];
+    for (const pc_ of pieces) { if (!keep.some((k) => inside(pc_.o, k.o))) keep.push(pc_); }
+    return keep.map((k) => [cl(k.o)]); };
+  const finish = (k, geoms, recvRings, fr) => { if (!geoms.length) return; try { const r = clipTo(geoms, recvRings); if (r.length) out.set(k, fr ? { mp: r, fr } : r); } catch (e) { SHJ.errs = (SHJ.errs || 0) + 1; if (SHJ.errs < 4) log('Sombra: face ignorada (' + e.message + ')', true); } };
   const slice = () => performance.now() - tS > 12;
   const Z = [0, 0, 1], X = [1, 0, 0], Y = [0, 1, 0];
   // volumes extrudados: cobertura + fachadas voltadas para o sol
@@ -1436,7 +1463,7 @@ function* bldgShadowsGen(prisms, trees, noCast, sun, key, meshes = [], flatsHi =
       const loc = (P) => { const Q0 = P[0] - o[0], Q1 = P[1] - o[1], Q2 = P[2] - o[2]; return [Q0 * e1[0] + Q1 * e1[1] + Q2 * e1[2], Q0 * e2[0] + Q1 * e2[1] + Q2 * e2[2]]; };
       const fr = { o, e1, e2 };
       for (const fi of g.faces) { const rp = m.faces[fi].map(loc); if (area2(rp) < 1e-4) continue;
-        try { const rv = recvOf([rp]); const r = clipTo(geoms, rv); if (r.length) out.set('m' + mi + ':' + fi, { mp: r, fr }); } catch (e) { SHJ.errs = (SHJ.errs || 0) + 1; } } }
+        try { const r = clipTo(geoms, [ccw(rp)]); if (r.length) out.set('m' + mi + ':' + fi, { mp: r, fr }); } catch (e) { SHJ.errs = (SHJ.errs || 0) + 1; } } }
   }
   SHC = { key, map: out }; SHJ.last = { faces: out.size, meshes: meshes.length, flatsHi: flatsHi.length, ms: Math.round(performance.now() - t0), prisms: prisms.length, casters: cas.length, trees: trs.length, sunAz: +sun.az.toFixed(1), sunAlt: +sun.alt.toFixed(1), errs: SHJ.errs || 0 };
   log(`Sombra sobre volumes: ${out.size} faces em ${SHJ.last.ms} ms (${prisms.length} volumes, ${cas.length} projetam, ${meshes.length} malhas)`);
@@ -1716,7 +1743,7 @@ function render(fast = false) {
       if (!f.shk || f.shFill === 'none') continue; let mp = res.get(f.shk); if (!mp) continue; const fr = mp.fr; if (fr) mp = mp.mp; if (!mp.length) continue;
       const toS = fr ? (q) => V.P(fr.o[0] + fr.e1[0] * q[0] + fr.e2[0] * q[1], fr.o[1] + fr.e1[1] * q[0] + fr.e2[1] * q[1], fr.o[2] + fr.e1[2] * q[0] + fr.e2[2] * q[1]) : f.shw ? (q) => V.P(f.shw.a[0] + f.shw.tx * q[0], f.shw.a[1] + f.shw.ty * q[0], q[1]) : (q) => V.P(q[0], q[1], f.shz);
       const polysR = mp.map((pp) => pp.map((r) => r.slice(0, -1).map(toS)));
-      f.extra = [...(f.extra || []), { t: 'shadow', g: f.op.g, polysR, color: st.sh.color, op: st.sh.op }]; SHJ.drawn++;
+      f.extra = [...(f.extra || []), { t: 'shadow', g: f.op.g, polysR, uni: true, color: st.sh.color, op: st.sh.op }]; SHJ.drawn++;
     }
   } catch (e) { shSt('Falha na sombra sobre os edifícios: ' + e.message); log('Sombra sobre volumes: ' + e.message, true); }
   // ---- visibility: software depth buffer → painter order + visible silhouettes
@@ -1892,8 +1919,18 @@ function render(fast = false) {
       if (o.sw > 0 && ld) out += `<path d="${ld}" fill="none" stroke="${o.stroke}" stroke-width="${o.sw}"${dash}${cap} stroke-linejoin="round"/>`;
     } else if (o.t === 'shadow') {
       let clipS = ''; if (o.clip) { const id = 'cp' + clipN++; defs.push(`<clipPath id="${id}"><path d="${o.clip.map(ringD).join('')}"/></clipPath>`); clipS = ` clip-path="url(#${id})"`; }
+      if (o.uni) { // sombra sobre volumes: peças convexas no mesmo sentido → um path, regra nonzero (união visual sem emendas)
+        const rings = o.polysR.map((rs) => rs[0]).map((r) => (sArea(r) < 0 ? r.slice().reverse() : r));
+        // publicação (Pranchas/arquivos): união real das peças + recorte pelo quadro → sem sobreposição, vale com qualquer regra de preenchimento
+        let d = '', rule = 'nonzero';
+        if (PR && PC()) { try { const fr = rings.map((r) => r.map(toF)); const u = PC().union(...fr.map((r) => [[...r, r[0]]])); const x = PC().intersection(u, rectPoly(PRR)); d = x.map((pp) => pp.map((r) => 'M' + r.slice(0, -1).map(F).join('L') + 'Z').join('')).join(''); rule = 'evenodd'; } catch (e) { d = ''; } }
+        if (!d && rule === 'nonzero') d = PR ? rings.map((r) => clipPolyD([r], false)).join('') : rings.map(ringD).join('');
+        // transparência no próprio path (não depende do grupo, que alguns importadores descartam)
+        if (d) out += `<g${clipS}><path d="${d}" fill="${o.color}" fill-opacity="${+(+o.op).toFixed(3)}" fill-rule="${rule}"/></g>`; return; }
       const list = o.polysR || o.polys.map((r) => [r]);
-      out += `<g opacity="${o.op}"${clipS}>` + list.map((rs) => { const d = PR ? clipPolyD(rs, false) : rs.map(ringD).join(''); return d ? `<path d="${d}" fill="${o.color}" fill-rule="evenodd"/>` : ''; }).join('') + '</g>';
+      const ps = list.map((rs) => (PR ? clipPolyD(rs, false) : rs.map(ringD).join(''))).filter(Boolean);
+      if (ps.length === 1) out += `<g${clipS}><path d="${ps[0]}" fill="${o.color}" fill-opacity="${+(+o.op).toFixed(3)}" fill-rule="evenodd"/></g>`; // um só path: transparência nele mesmo
+      else if (ps.length) out += `<g opacity="${o.op}"${clipS}>` + ps.map((d) => `<path d="${d}" fill="${o.color}" fill-rule="evenodd"/>`).join('') + '</g>';
     } else if (o.t === 'img') {
       const M = o.m; const mm = [M[0] * sc, M[1] * sc, M[2] * sc, M[3] * sc, M[4] * sc + ox, M[5] * sc + oy].map((v) => +v.toFixed(5));
       let clip = '';
