@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V43</title>
+<title>KV Axonometria — Beta V44</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -360,6 +360,7 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <label class="check"><input type="checkbox" id="shOn">Mostrar sombra projetada</label>
     <div id="shBox">
       <label class="check"><input type="checkbox" id="shBldg">Projetar também sobre os edifícios (coberturas e fachadas)</label>
+      <p class="hint" id="shBldgSt">Em modelos grandes o cálculo leva alguns segundos e roda em segundo plano.</p>
       <div class="field"><label for="shDay">Data</label><div class="ctl"><select id="shDay"><option value="06-21">Solstício de inverno (21/06)</option><option value="03-21">Equinócio (21/03)</option><option value="12-21">Solstício de verão (21/12)</option><option value="custom">Outra data</option></select></div></div>
       <div class="field" id="fShDate" hidden><label for="shDate">Outra data</label><div class="ctl"><input type="date" id="shDate"></div></div>
       <div class="field"><label for="shTime">Hora</label><div class="ctl"><input type="range" id="shTime" min="300" max="1200" step="5" aria-valuetext=""><output id="shTimeOut" for="shTime" class="out"></output></div></div>
@@ -427,7 +428,9 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V43 */
+/* KV Axonometria — Beta V44 */
+/* V44: sombra sobre volumes calculada em fatias (não trava mais a página), desligada por padrão; cancela ao mudar sol/volumes.
+   V43 (anterior): */
 /* V43: sombra projetada também sobre coberturas e fachadas dos volumes (outros edifícios e reentrâncias do próprio), com cache por posição do sol.
    V42: arestas coincidentes de volumes empilhados (planta) não aparecem mais em pedaços nem com perfil grosso
    intermitente — o fundo no ponto não torna visível uma aresta cuja face está coberta.
@@ -513,7 +516,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V43';
+const VERSION = 'V44';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1316,14 +1319,9 @@ function cutItems(items, h) { // corte horizontal: só o que está abaixo da alt
 // Para cada cobertura e cada fachada voltada para o sol: sombra dos volumes à frente (lado do sol), projetada no plano da face
 // e recortada pela face. Resultado em coordenadas locais da face (cobertura: x,y; fachada: u ao longo da aresta, z).
 let SHC = { key: '', map: null };
-function bldgShadows(prisms, trees, noCast, sun, fast) {
+function* bldgShadowsGen(prisms, trees, noCast, sun, key) {
   const az = sun.az * D2R, tn = Math.tan(sun.alt * D2R); const vx = -Math.sin(az) / tn, vy = -Math.cos(az) / tn; const sx = Math.sin(az), sy = Math.cos(az);
-  let sig = 0; for (let i = 0; i < prisms.length; i++) { const it = prisms[i]; const p = it.poly[0][0]; sig += (i + 1) * (it.z0 * 1.3 + it.z1 * 1.7 + p[0] * 0.011 + p[1] * 0.007 + it.poly[0].length) + (noCast[it.lk] ? 0.37 * (i + 1) : 0); }
-  for (const t of trees) sig += t.pos[0] * 0.013 + t.pos[1] * 0.017 + t.zc + (noCast[t.lk] ? 0.5 : 0);
-  const key = `${sun.az.toFixed(3)}|${sun.alt.toFixed(3)}|${prisms.length}|${trees.length}|${sig.toFixed(4)}`;
-  if (SHC.key === key) return SHC.map;
-  if (fast) return null; // arrastando com o sol/volumes mudando: calcula ao soltar
-  const t0 = performance.now(); const pc = PC(); const out = new Map();
+  const t0 = performance.now(); let tS = t0; const pc = PC(); const out = new Map();
   const cl = (r) => [...r, r[0]]; const area2 = (r) => Math.abs(sArea(r));
   const cas = []; prisms.forEach((it, i) => { if (!noCast[it.lk]) cas.push({ it, i, bb: itemBBox(it) }); });
   const trs = trees.filter((t) => !noCast[t.lk]).map((t) => ({ t, bb: { minx: t.pos[0] - t.r, maxx: t.pos[0] + t.r, miny: t.pos[1] - t.r, maxy: t.pos[1] + t.r } }));
@@ -1340,8 +1338,9 @@ function bldgShadows(prisms, trees, noCast, sun, fast) {
     try { const u = pc.union(...geoms); const r = pc.intersection(recvPoly, u).filter((pp) => area2(pp[0]) > 0.02); if (r.length) out.set(k, r); } catch (e) { /* geometria degenerada: sem sombra nesta face */ }
   };
   const sa = Math.sin(sun.alt * D2R);
-  prisms.forEach((rv, ri) => {
-    if (noCast[rv.lk]) return; const rb = itemBBox(rv);
+  for (let ri = 0; ri < prisms.length; ri++) {
+    const rv = prisms[ri]; if (performance.now() - tS > 10) { SHJ.prog = ri / prisms.length; yield; tS = performance.now(); }
+    if (noCast[rv.lk]) continue; const rb = itemBBox(rv);
     const cands = near(rb);
     // cobertura (plano z = z1)
     { const h = rv.z1; const geoms = [];
@@ -1374,9 +1373,23 @@ function bldgShadows(prisms, trees, noCast, sun, fast) {
           const f3 = clip3([[p[0], p[1], it.z0], [q[0], q[1], it.z0], [q[0], q[1], it.z1], [p[0], p[1], it.z1]]); if (f3.length >= 3) add([f3.map(proj)]); } }
       if (geoms.length) finish(ri + ':' + rgi + ':' + ei, geoms, [cl([[0, zr0], [len, zr0], [len, zr1], [0, zr1]])]);
     } });
-  });
+  }
   SHC = { key, map: out }; log(`Sombra sobre volumes: ${out.size} faces em ${Math.round(performance.now() - t0)} ms`);
   return out;
+}
+let SHJ = { key: '', token: 0, prog: 0 };
+function bldgShadows(prisms, trees, noCast, sun, fast) {
+  let sig = 0; for (let i = 0; i < prisms.length; i++) { const it = prisms[i]; const p = it.poly[0][0]; sig += (i + 1) * (it.z0 * 1.3 + it.z1 * 1.7 + p[0] * 0.011 + p[1] * 0.007 + it.poly[0].length) + (noCast[it.lk] ? 0.37 * (i + 1) : 0); }
+  for (const t of trees) sig += t.pos[0] * 0.013 + t.pos[1] * 0.017 + t.zc + (noCast[t.lk] ? 0.5 : 0);
+  const key = `${sun.az.toFixed(3)}|${sun.alt.toFixed(3)}|${prisms.length}|${trees.length}|${sig.toFixed(4)}`;
+  if (SHC.key === key) return SHC.map;
+  if (fast || SHJ.key === key) return null; // arrastando, ou já calculando esta posição
+  const token = ++SHJ.token; SHJ.key = key; SHJ.prog = 0; const gen = bldgShadowsGen(prisms, trees, noCast, sun, key); const st = document.getElementById('shBldgSt');
+  const step = () => { if (token !== SHJ.token) return; // cancelado: sol/volumes mudaram
+    let r; try { r = gen.next(); } catch (e) { SHJ.key = ''; log('Sombra sobre volumes falhou: ' + e.message, true); if (st) st.textContent = 'Falha no cálculo da sombra sobre os edifícios.'; return; }
+    if (r.done) { SHJ.key = ''; if (st) st.textContent = ''; scheduleRender(false); return; }
+    if (st) st.textContent = `Calculando sombra sobre os edifícios… ${Math.round(SHJ.prog * 100)}%`; setTimeout(step, 0); };
+  setTimeout(step, 30); return null;
 }
 
 /* ---------------- RENDER ---------------- */
@@ -1592,7 +1605,7 @@ function render(fast = false) {
     }
   }
   // V43: sombra sobre coberturas e fachadas (calculada no mundo, independente da vista; cache por sol + volumes)
-  if (sunUp && st.sh.bldg !== false && PC()) {
+  if (sunUp && st.sh.bldg === true && PC()) {
     const res = bldgShadows(prismsAll, trees, st.sh.noCast || {}, sun, fast);
     if (res) for (const f of faces) {
       if (!f.shk || f.shFill === 'none') continue; const mp = res.get(f.shk); if (!mp || !mp.length) continue;
@@ -2874,7 +2887,7 @@ function syncUI() {
   const ct = st.cut || {}; $('#cutMode').value = ct.mode || 'element'; $('#cutColor').value = ct.color || '#1B1B1B'; $('#cutHatch').value = ct.hatch || 'none'; $('#cutHatchC').value = ct.hatchColor || '#1B1B1B'; $('#cutLineW').value = ct.lineW ?? ''; $('#cutLineC').value = ct.lineC || st.northC1 || '#1B1B1B';
   const al = st.areaLine || {}; $('#cutAll').checked = S.area.cutAll !== false; $('#areaOnMap').checked = S.area.onMap !== false; $('#areaLineOn').checked = !!al.on; $('#fAreaLine').hidden = !al.on; $('#areaLineC').value = al.color || '#1B1B1B'; $('#areaLineW').value = al.w ?? 1.2; $('#areaLineD').value = al.dash || 'dash';
   $('#cropOn').checked = c.on; $('#cropRatio').value = c.ratio; $('#cropShowOut').checked = c.showOut; $('#fCropCustom').hidden = c.ratio !== 'custom'; $('#cropCW').value = c.cw; $('#cropCH').value = c.ch;
-  $('#shOn').checked = st.sh.on; $('#shBldg').checked = st.sh.bldg !== false; $('#shBox').hidden = !st.sh.on; $('#shDay').value = st.sh.day; $('#fShDate').hidden = st.sh.day !== 'custom'; $('#shDate').value = st.sh.date;
+  $('#shOn').checked = st.sh.on; $('#shBldg').checked = st.sh.bldg === true; $('#shBox').hidden = !st.sh.on; $('#shDay').value = st.sh.day; $('#fShDate').hidden = st.sh.day !== 'custom'; $('#shDate').value = st.sh.date;
   $('#shTimeOut').textContent = hhmm(st.sh.min); $('#shTime').setAttribute('aria-valuetext', hhmm(st.sh.min)); $('#shColor').value = st.sh.color; $('#shTz').value = st.sh.tz;
   $$('.quadrow button[data-az]').forEach((b) => b.setAttribute('aria-pressed', String(Math.round(v.az - (v._off || 0)) === +b.dataset.az)));
   $$('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === S.tool))); $('#stage').dataset.tool = S.tool;
