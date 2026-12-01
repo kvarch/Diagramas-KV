@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V44</title>
+<title>KV Axonometria — Beta V46</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -421,14 +421,18 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V42 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V46 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V44 */
+/* KV Axonometria — Beta V46 */
+/* V46: superfícies 3D (polígonos com patch/laje sobre o terreno, envoltórias) e polígonos planos elevados também recebem a sombra dos volumes.
+   V45 (anterior): */
+/* V45: status visível e diagnóstico da sombra sobre os edifícios (o que foi calculado e por que não apareceu).
+   V44 (anterior): */
 /* V44: sombra sobre volumes calculada em fatias (não trava mais a página), desligada por padrão; cancela ao mudar sol/volumes.
    V43 (anterior): */
 /* V43: sombra projetada também sobre coberturas e fachadas dos volumes (outros edifícios e reentrâncias do próprio), com cache por posição do sol.
@@ -516,7 +520,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V44';
+const VERSION = 'V46';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1319,7 +1323,7 @@ function cutItems(items, h) { // corte horizontal: só o que está abaixo da alt
 // Para cada cobertura e cada fachada voltada para o sol: sombra dos volumes à frente (lado do sol), projetada no plano da face
 // e recortada pela face. Resultado em coordenadas locais da face (cobertura: x,y; fachada: u ao longo da aresta, z).
 let SHC = { key: '', map: null };
-function* bldgShadowsGen(prisms, trees, noCast, sun, key) {
+function* bldgShadowsGen(prisms, trees, noCast, sun, key, meshes = [], flatsHi = []) {
   const az = sun.az * D2R, tn = Math.tan(sun.alt * D2R); const vx = -Math.sin(az) / tn, vy = -Math.cos(az) / tn; const sx = Math.sin(az), sy = Math.cos(az);
   const t0 = performance.now(); let tS = t0; const pc = PC(); const out = new Map();
   const cl = (r) => [...r, r[0]]; const area2 = (r) => Math.abs(sArea(r));
@@ -1333,9 +1337,13 @@ function* bldgShadowsGen(prisms, trees, noCast, sun, key) {
   const near = (b) => { const set = new Set(); for (let gx = Math.floor(b.minx / G); gx <= Math.floor(b.maxx / G); gx++) for (let gy = Math.floor(b.miny / G); gy <= Math.floor(b.maxy / G); gy++) { const a = grid.get(gx + ',' + gy); if (a) a.forEach((k) => set.add(k)); } return [...set].map((k) => cas[k]); };
   const hit = (a, b) => a.minx < b.maxx - 1e-6 && a.maxx > b.minx + 1e-6 && a.miny < b.maxy - 1e-6 && a.maxy > b.miny + 1e-6;
   const lit = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return l > 1e-3 && (dy / l) * sx + (-dx / l) * sy > 1e-3; };
+  // polygon-clipping às vezes falha com vértices quase coincidentes: tenta de novo com coordenadas arredondadas (mm)
+  const rnd3 = (g) => g.map((r) => r.map((p) => [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000]));
+  const uni = (geoms) => { try { return pc.union(...geoms); } catch (e) { return pc.union(...geoms.map(rnd3)); } };
+  const inter = (a, b) => { try { return pc.intersection(a, b); } catch (e) { return pc.intersection(rnd3(a), b.map(rnd3)); } };
   const finish = (k, geoms, recvPoly) => {
     if (!geoms.length) return;
-    try { const u = pc.union(...geoms); const r = pc.intersection(recvPoly, u).filter((pp) => area2(pp[0]) > 0.02); if (r.length) out.set(k, r); } catch (e) { /* geometria degenerada: sem sombra nesta face */ }
+    try { const u = uni(geoms); const r = inter(recvPoly, u).filter((pp) => area2(pp[0]) > 0.02); if (r.length) out.set(k, r); } catch (e) { SHJ.errs = (SHJ.errs || 0) + 1; if (SHJ.errs < 4) log('Sombra: face ignorada (' + e.message + ')', true); }
   };
   const sa = Math.sin(sun.alt * D2R);
   for (let ri = 0; ri < prisms.length; ri++) {
@@ -1374,20 +1382,62 @@ function* bldgShadowsGen(prisms, trees, noCast, sun, key) {
       if (geoms.length) finish(ri + ':' + rgi + ':' + ei, geoms, [cl([[0, zr0], [len, zr0], [len, zr1], [0, zr1]])]);
     } });
   }
-  SHC = { key, map: out }; log(`Sombra sobre volumes: ${out.size} faces em ${Math.round(performance.now() - t0)} ms`);
+
+  // V46: superfícies em qualquer plano (malhas: lajes/patch sobre o terreno, envoltórias) e polígonos planos elevados
+  const L3 = [sx * Math.cos(sun.alt * D2R), sy * Math.cos(sun.alt * D2R), sa];
+  const casterGeomsOnPlane = (n, dpl, o, e1, e2, zmin, b2) => {
+    const sd = (P) => n[0] * P[0] + n[1] * P[1] + n[2] * P[2] - dpl; const nl = n[0] * L3[0] + n[1] * L3[1] + n[2] * L3[2]; const EPS = 0.02;
+    const proj = (P) => { const t = sd(P) / nl; const Q = [P[0] - t * L3[0] - o[0], P[1] - t * L3[1] - o[1], P[2] - t * L3[2] - o[2]]; return [Q[0] * e1[0] + Q[1] * e1[1] + Q[2] * e1[2], Q[0] * e2[0] + Q[1] * e2[1] + Q[2] * e2[2]]; };
+    const clip3 = (poly) => { const out = []; for (let i = 0; i < poly.length; i++) { const P = poly[i], Q = poly[(i + 1) % poly.length]; const sp = sd(P) - EPS, sq = sd(Q) - EPS; if (sp >= 0) out.push(P); if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); out.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1]), P[2] + t * (Q[2] - P[2])]); } } return out; };
+    const geoms = []; const add = (rings2) => { if (area2(rings2[0]) < 1e-4) return; geoms.push(rings2.map(cl)); };
+    for (const c of near(b2)) { const it = c.it; if (it.z1 <= zmin + 0.02) continue; if (!hit(reach(c.bb, it.z1 - zmin), b2)) continue;
+      const outer = clip3(it.poly[0].map((p) => [p[0], p[1], it.z1]));
+      if (outer.length >= 3) add([outer, ...it.poly.slice(1).map((r) => clip3(r.map((p) => [p[0], p[1], it.z1]))).filter((r) => r.length >= 3)].map((r) => r.map(proj)));
+      for (const rr of it.poly) for (let i = 0; i < rr.length; i++) { const p = rr[i], q = rr[(i + 1) % rr.length]; if (!lit(p, q)) continue;
+        const f3 = clip3([[p[0], p[1], it.z0], [q[0], q[1], it.z0], [q[0], q[1], it.z1], [p[0], p[1], it.z1]]); if (f3.length >= 3) add([f3.map(proj)]); } }
+    for (const T of trs) { const t = T.t; if (t.noCanopy || t.zc <= zmin + 0.1) continue; if (!hit(reach(T.bb, t.zc - zmin), b2)) continue; const C = [t.pos[0], t.pos[1], t.zc]; if (sd(C) <= 0) continue;
+      const ux = -sx, uy = -sy, px = -uy, py = ux; const ring = []; for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; ring.push([C[0] + px * t.r * Math.cos(a), C[1] + py * t.r * Math.cos(a), C[2] + t.r * Math.sin(a)]); } add([ring.map(proj)]); }
+    return geoms;
+  };
+  for (let fi2 = 0; fi2 < flatsHi.length; fi2++) { const fl = flatsHi[fi2]; if (noCast[fl.lk] || fl.ink || fl.kind !== 'poly') continue; if (performance.now() - tS > 10) { yield; tS = performance.now(); }
+    const b2 = bboxOf(fl.poly[0]); const geoms = casterGeomsOnPlane([0, 0, 1], fl.z, [0, 0, 0], [1, 0, 0], [0, 1, 0], fl.z, b2); finish('f' + fi2, geoms, fl.poly.map(cl)); }
+  for (let mi = 0; mi < meshes.length; mi++) { const m = meshes[mi]; if (noCast[m.lk] || m.glb) continue;
+    // agrupa faces coplanares: a sombra (união) é calculada uma vez por plano e recortada por face
+    const groups = new Map();
+    for (let fi = 0; fi < m.faces.length; fi++) { const f = m.faces[fi]; if (f.length < 3) continue;
+      let nx = 0, ny = 0, nz = 0; for (let i = 0; i < f.length; i++) { const p = f[i], q = f[(i + 1) % f.length]; nx += (p[1] - q[1]) * (p[2] + q[2]); ny += (p[2] - q[2]) * (p[0] + q[0]); nz += (p[0] - q[0]) * (p[1] + q[1]); }
+      const nl = Math.hypot(nx, ny, nz); if (nl < 1e-9) continue; nx /= nl; ny /= nl; nz /= nl;
+      let dot = nx * L3[0] + ny * L3[1] + nz * L3[2]; if (!m.shaded) { if (dot < 0) { nx = -nx; ny = -ny; nz = -nz; dot = -dot; } } if (dot < 0.03) continue;
+      const dpl = nx * f[0][0] + ny * f[0][1] + nz * f[0][2]; const gk = `${nx.toFixed(3)},${ny.toFixed(3)},${nz.toFixed(3)},${dpl.toFixed(2)}`;
+      let g = groups.get(gk); if (!g) groups.set(gk, (g = { n: [nx, ny, nz], dpl, faces: [] })); g.faces.push(fi); }
+    for (const g of groups.values()) { if (performance.now() - tS > 10) { yield; tS = performance.now(); }
+      const n = g.n; const f0 = m.faces[g.faces[0]]; const o = f0[0];
+      let e1 = [f0[1][0] - o[0], f0[1][1] - o[1], f0[1][2] - o[2]]; const dn = e1[0] * n[0] + e1[1] * n[1] + e1[2] * n[2]; e1 = [e1[0] - dn * n[0], e1[1] - dn * n[1], e1[2] - dn * n[2]]; const el = Math.hypot(...e1); if (el < 1e-9) continue; e1 = e1.map((v) => v / el);
+      const e2 = [n[1] * e1[2] - n[2] * e1[1], n[2] * e1[0] - n[0] * e1[2], n[0] * e1[1] - n[1] * e1[0]];
+      const loc = (P) => { const Q = [P[0] - o[0], P[1] - o[1], P[2] - o[2]]; return [Q[0] * e1[0] + Q[1] * e1[1] + Q[2] * e1[2], Q[0] * e2[0] + Q[1] * e2[1] + Q[2] * e2[2]]; };
+      const b2 = { minx: Infinity, miny: Infinity, maxx: -Infinity, maxy: -Infinity }; let zmin = Infinity; for (const fi of g.faces) for (const p of m.faces[fi]) { bboxOf([p], b2); zmin = Math.min(zmin, p[2]); }
+      const geoms = casterGeomsOnPlane(n, g.dpl, o, e1, e2, zmin, b2); if (!geoms.length) continue;
+      let U; try { U = uni(geoms); } catch (e) { SHJ.errs = (SHJ.errs || 0) + 1; continue; }
+      const fr = { o, e1, e2 };
+      for (const fi of g.faces) { const rp = m.faces[fi].map(loc); if (area2(rp) < 1e-4) continue; try { const r = inter([cl(rp)], U).filter((pp) => area2(pp[0]) > 0.01); if (r.length) out.set('m' + mi + ':' + fi, { mp: r, fr }); } catch (e) { SHJ.errs = (SHJ.errs || 0) + 1; } } }
+  }
+  SHC = { key, map: out }; SHJ.last = { faces: out.size, meshes: meshes.length, flatsHi: flatsHi.length, ms: Math.round(performance.now() - t0), prisms: prisms.length, casters: cas.length, trees: trs.length, sunAz: +sun.az.toFixed(1), sunAlt: +sun.alt.toFixed(1), errs: SHJ.errs || 0, sample: prisms.slice(0, 3).map((it) => ({ lk: it.lk, z0: it.z0, z1: it.z1, v0: it.poly[0][0], nv: it.poly[0].length })) }; log(`Sombra sobre volumes: ${out.size} faces em ${SHJ.last.ms} ms (${prisms.length} volumes, ${cas.length} projetam)`);
   return out;
 }
-let SHJ = { key: '', token: 0, prog: 0 };
-function bldgShadows(prisms, trees, noCast, sun, fast) {
+let SHJ = { key: '', token: 0, prog: 0, starts: 0, last: null, why: '' };
+const shSt = (t) => { const el = document.getElementById('shBldgSt'); if (el) el.textContent = t; SHJ.why = t; };
+function bldgShadows(prisms, trees, noCast, sun, fast, meshes = [], flatsHi = []) {
   let sig = 0; for (let i = 0; i < prisms.length; i++) { const it = prisms[i]; const p = it.poly[0][0]; sig += (i + 1) * (it.z0 * 1.3 + it.z1 * 1.7 + p[0] * 0.011 + p[1] * 0.007 + it.poly[0].length) + (noCast[it.lk] ? 0.37 * (i + 1) : 0); }
   for (const t of trees) sig += t.pos[0] * 0.013 + t.pos[1] * 0.017 + t.zc + (noCast[t.lk] ? 0.5 : 0);
-  const key = `${sun.az.toFixed(3)}|${sun.alt.toFixed(3)}|${prisms.length}|${trees.length}|${sig.toFixed(4)}`;
+  meshes.forEach((m, i) => { const p = m.faces[0]?.[0]; if (p) sig += (i + 3) * (m.faces.length * 0.19 + p[0] * 0.003 + p[1] * 0.005 + p[2] * 0.7) + (noCast[m.lk] ? 0.29 : 0); });
+  flatsHi.forEach((m, i) => { const p = m.poly[0][0]; sig += (i + 5) * (m.z * 0.9 + p[0] * 0.002 + p[1] * 0.004); });
+  const key = `${sun.az.toFixed(3)}|${sun.alt.toFixed(3)}|${prisms.length}|${trees.length}|${meshes.length}|${flatsHi.length}|${sig.toFixed(4)}`;
   if (SHC.key === key) return SHC.map;
   if (fast || SHJ.key === key) return null; // arrastando, ou já calculando esta posição
-  const token = ++SHJ.token; SHJ.key = key; SHJ.prog = 0; const gen = bldgShadowsGen(prisms, trees, noCast, sun, key); const st = document.getElementById('shBldgSt');
+  const token = ++SHJ.token; SHJ.key = key; SHJ.prog = 0; SHJ.errs = 0; SHJ.starts++; const gen = bldgShadowsGen(prisms, trees, noCast, sun, key, meshes, flatsHi); const st = document.getElementById('shBldgSt');
   const step = () => { if (token !== SHJ.token) return; // cancelado: sol/volumes mudaram
-    let r; try { r = gen.next(); } catch (e) { SHJ.key = ''; log('Sombra sobre volumes falhou: ' + e.message, true); if (st) st.textContent = 'Falha no cálculo da sombra sobre os edifícios.'; return; }
-    if (r.done) { SHJ.key = ''; if (st) st.textContent = ''; scheduleRender(false); return; }
+    let r; try { r = gen.next(); } catch (e) { SHJ.key = ''; log('Sombra sobre volumes falhou: ' + e.message, true); shSt('Falha no cálculo: ' + e.message); return; }
+    if (r.done) { SHJ.key = ''; const L = SHJ.last; shSt(L.faces ? `Sombra calculada: ${L.faces} faces sombreadas em ${L.prisms} volumes (${(L.ms / 1000).toFixed(1)} s).` : `Cálculo concluído, mas nenhuma face recebeu sombra (${L.prisms} volumes, ${L.casters} projetam, sol a ${L.sunAlt}°).`); scheduleRender(false); return; }
     if (st) st.textContent = `Calculando sombra sobre os edifícios… ${Math.round(SHJ.prog * 100)}%`; setTimeout(step, 0); };
   setTimeout(step, 30); return null;
 }
@@ -1501,15 +1551,16 @@ function render(fast = false) {
   const lineish = (i) => (i.kind === 'line' || i.ink ? 1 : 0);
   flats.filter((i) => (i.z || 0) <= 0.05).sort((a, b) => lineish(a) - lineish(b) || (a.z || 0) - (b.z || 0) || pri(a) - pri(b) || (a.so || 0) - (b.so || 0) || (a.lk < b.lk ? -1 : a.lk > b.lk ? 1 : 0)).forEach((it) => ground.push(...flatOps(it)));
   if (R && st.areaLine?.on && (st.areaLine.w ?? 1.2) > 0) { const rg = areaRing(R); ground.push({ t: 'line', g: 'Limite do modelo', pts: [...rg, rg[0]].map((p) => V.P(p[0], p[1], 0)), stroke: st.areaLine.color || '#1B1B1B', sw: st.areaLine.w ?? 1.2, dash: st.areaLine.dash || 'dash' }); }
-  for (const it of flats.filter((i) => (i.z || 0) > 0.05)) {
+  flats.filter((i) => (i.z || 0) > 0.05).forEach((it, fli) => {
     const z = it.z;
     for (const o of flatOps(it)) {
-      if (o.t === 'poly') { const fz = addFace(it.poly.map((r) => r.map((p) => P3(p[0], p[1], z))), o, null); fz.opaque = o.fill !== 'none' && (o.fop ?? 1) >= OPQ; }
+      if (o.t === 'poly') { const fz = addFace(it.poly.map((r) => r.map((p) => P3(p[0], p[1], z))), o, null); fz.opaque = o.fill !== 'none' && (o.fop ?? 1) >= OPQ; if (!it.ink && it.kind === 'poly') { fz.shk = 'f' + fli; fz.shz = z; fz.shFill = o.fill; } }
       else lineOps.push(o);
     }
-  }
+  });
 
   const prismsAll = items.filter((i) => i.kind === 'prism');
+  const meshAll = items.filter((i) => i.kind === 'mesh'); const flatHi = flats.filter((i) => (i.z || 0) > 0.05);
   const trees = items.filter((i) => i.kind === 'tree');
   // projected shadows on the ground
   if (sunUp) {
@@ -1604,22 +1655,12 @@ function render(fast = false) {
           for (let k = 1; k < it.lv; k++) { const z = it.z0 + k * st2; if (z >= it.z1 - 1e-6) break; edges.push({ a: [a[0], a[1], z], b: [b[0], b[1], z], c: cF, wS: 0, wI: wF, sil: false, floor: true, dash: 'solid', g, fs: [wf[i]] }); } } });
     }
   }
-  // V43: sombra sobre coberturas e fachadas (calculada no mundo, independente da vista; cache por sol + volumes)
-  if (sunUp && st.sh.bldg === true && PC()) {
-    const res = bldgShadows(prismsAll, trees, st.sh.noCast || {}, sun, fast);
-    if (res) for (const f of faces) {
-      if (!f.shk || f.shFill === 'none') continue; const mp = res.get(f.shk); if (!mp || !mp.length) continue;
-      const toS = f.shw ? (q) => V.P(f.shw.a[0] + f.shw.tx * q[0], f.shw.a[1] + f.shw.ty * q[0], q[1]) : (q) => V.P(q[0], q[1], f.shz);
-      const polysR = mp.map((pp) => pp.map((r) => r.slice(0, -1).map(toS)));
-      f.extra = [...(f.extra || []), { t: 'shadow', g: f.op.g, polysR, color: st.sh.color, op: st.sh.op }];
-    }
-  }
   // meshes (envoltórias, objetos 3D)
   const d0 = V.depth(0, 0, 0);
   const L3 = shs && sun ? [shs[0] * Math.cos(sun.alt * D2R), shs[1] * Math.cos(sun.alt * D2R), Math.sin(sun.alt * D2R)] : (() => { const v = [Lx / Ll * 0.7, Ly / Ll * 0.7, 0.7]; return v; })();
-  for (const it of items.filter((i) => i.kind === 'mesh')) {
+  for (let mi = 0; mi < meshAll.length; mi++) { const it = meshAll[mi];
     const L = LS[it.lk]; const g = lkName(it.lk); const fill = fillOf(it); const fop = L.fillOp * (it.fop ?? 1); const stroke = it.strokeHex ? (S.colorMap[it.lk]?.[it.strokeHex] || it.strokeHex) : L.stroke;
-    for (const f of it.faces) {
+    for (let fi = 0; fi < it.faces.length; fi++) { const f = it.faces[fi];
       if (f.length < 3) continue;
       if (it.glb || it.shaded) {
         const [a, b, c] = f; const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -1627,12 +1668,12 @@ function render(fast = false) {
         if (V.depth(nx, ny, nz) - d0 > 1e-6) continue; // de costas
         const lam = nx * L3[0] + ny * L3[1] + nz * L3[2]; const tone = Math.round(Math.min(0.85, Math.max(0, st.shade * (1 - (lam + 1) / 2) * 1.3)) * 50) / 50; const col = fill === 'none' ? 'none' : mix(fill, '#000000', tone);
         const r3 = f.map((p) => P3(p[0], p[1], p[2]));
-        addFace([r3], { t: 'poly', g, rings: [r3], fill: col, fop, stroke: fop >= 0.95 ? col : 'none', sw: fop >= 0.95 ? 0.9 : 0, dash: 'solid' }, null, false).opaque = fop >= OPQ;
+        const mf = addFace([r3], { t: 'poly', g, rings: [r3], fill: col, fop, stroke: fop >= 0.95 ? col : 'none', sw: fop >= 0.95 ? 0.9 : 0, dash: 'solid' }, null, false); mf.opaque = fop >= OPQ; mf.shk = 'm' + mi + ':' + fi; mf.shFill = col;
         continue;
       }
       const r3 = f.map((p) => P3(p[0], p[1], p[2]));
       if (Math.abs(sArea(r3)) < 1e-9) continue;
-      addFace([r3], { t: 'poly', g, rings: [r3], fill, fop, stroke, sw: L.strokeW, dash: it.dash && L.dash === 'solid' ? null : L.dash, dashArr: it.dash && L.dash === 'solid' ? it.dash.map((d) => d * Math.max(0.5, L.strokeW)).join(' ') : null }, null, true).opaque = fop >= OPQ;
+      const mf = addFace([r3], { t: 'poly', g, rings: [r3], fill, fop, stroke, sw: L.strokeW, dash: it.dash && L.dash === 'solid' ? null : L.dash, dashArr: it.dash && L.dash === 'solid' ? it.dash.map((d) => d * Math.max(0.5, L.strokeW)).join(' ') : null }, null, true); mf.opaque = fop >= OPQ; mf.shk = 'm' + mi + ':' + fi; mf.shFill = fill;
     }
   }
   // trees (tronco + copa esférica → círculo)
@@ -1648,6 +1689,18 @@ function render(fast = false) {
     addFace([ring], { t: 'poly', g, rings: [ring], fill, fop: L.fillOp, stroke: L.stroke, sw: L.strokeW, dash: 'solid' }, st.shade > 0 && fill !== 'none' ? [{ t: 'poly', g, rings: [ring.map((p, k) => { const a = (k / 24) * Math.PI * 2; return [c[0] + it.r * 0.82 * Math.cos(a) + it.r * 0.16, c[1] + it.r * 0.82 * Math.sin(a) + it.r * 0.16]; })], fill: mix(fill, '#000000', Math.min(0.5, st.shade * 0.6)), fop: L.fillOp, stroke: 'none', sw: 0, clipCircle: { c, r: it.r } }] : null).opaque = L.fillOp >= OPQ;
   }
 
+  // V43: sombra sobre coberturas e fachadas (calculada no mundo, independente da vista; cache por sol + volumes)
+  if (st.sh.on && st.sh.bldg === true) { if (!PC()) shSt('Biblioteca de recorte de polígonos não carregou: sombra sobre os edifícios indisponível.'); else if (!sunUp) shSt('Sol abaixo do horizonte nesta hora: sem sombra.'); else if (!prismsAll.length) shSt('Nenhum volume extrudado na vista para projetar sombra.'); }
+  SHJ.drawn = 0;
+  if (sunUp && st.sh.bldg === true && PC()) {
+    const res = bldgShadows(prismsAll, trees, st.sh.noCast || {}, sun, fast, meshAll, flatHi);
+    if (res) for (const f of faces) {
+      if (!f.shk || f.shFill === 'none') continue; let mp = res.get(f.shk); if (!mp) continue; const fr = mp.fr; if (fr) mp = mp.mp; if (!mp.length) continue;
+      const toS = fr ? (q) => V.P(fr.o[0] + fr.e1[0] * q[0] + fr.e2[0] * q[1], fr.o[1] + fr.e1[1] * q[0] + fr.e2[1] * q[1], fr.o[2] + fr.e1[2] * q[0] + fr.e2[2] * q[1]) : f.shw ? (q) => V.P(f.shw.a[0] + f.shw.tx * q[0], f.shw.a[1] + f.shw.ty * q[0], q[1]) : (q) => V.P(q[0], q[1], f.shz);
+      const polysR = mp.map((pp) => pp.map((r) => r.slice(0, -1).map(toS)));
+      f.extra = [...(f.extra || []), { t: 'shadow', g: f.op.g, polysR, color: st.sh.color, op: st.sh.op }]; SHJ.drawn++;
+    }
+  }
   // ---- visibility: software depth buffer → painter order + visible silhouettes
   const q = fast ? 0.5 : (S._hiQ || NAV.z > 1.5) ? 2 : 1; const ZW = Math.ceil(W * q), ZH = Math.ceil(H * q);
   const tx = (p) => (p[0] * sc + ox) * q, ty = (p) => (p[1] * sc + oy) * q;
@@ -3120,7 +3173,7 @@ function wireUI() {
   $('#fileStyle').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { loadSnapshot(JSON.parse(await f.text())); renderVersions(); syncUI(); buildLayerUI(); buildStyleUI(); render(); persist(); toast('Configuração importada.'); } catch (err) { toast('Arquivo inválido.'); } e.target.value = ''; };
   $('#btnProbeGltf').onclick = probeGltf;
   $('#btnCopyDiag').onclick = async () => {
-    const d = { app: 'KV Axonometria', version: VERSION, mode: S.mode, inFrame: window.parent !== window, msgs: MSG, stateKeys: S.gs ? Object.keys(S.gs.attr || {}) : null, items: S.items.length, map: Object.fromEntries(Object.entries(S.mapItems).map(([k, v]) => [k, v.length])), ctx: S.ctxItems.length, raster: S.raster ? { W: S.raster.W, H: S.raster.H, bounds: S.raster.bounds } : null, versions: S.versions.map((v) => v.name), view: S.view, vis: S.vis, area: S.area, log: S.log.slice(-120) };
+    const d = { app: 'KV Axonometria', version: VERSION, mode: S.mode, inFrame: window.parent !== window, msgs: MSG, stateKeys: S.gs ? Object.keys(S.gs.attr || {}) : null, items: S.items.length, map: Object.fromEntries(Object.entries(S.mapItems).map(([k, v]) => [k, v.length])), ctx: S.ctxItems.length, raster: S.raster ? { W: S.raster.W, H: S.raster.H, bounds: S.raster.bounds } : null, versions: S.versions.map((v) => v.name), view: S.view, vis: S.vis, area: S.area, shadow: { on: S.style.sh.on, bldg: S.style.sh.bldg, noCast: S.style.sh.noCast, pcLoaded: !!PC(), sun: (() => { try { return sunPos(); } catch (e) { return String(e); } })(), running: !!SHJ.key, starts: SHJ.starts, progress: SHJ.prog, last: SHJ.last, drawnFaces: SHJ.drawn, status: SHJ.why, kinds: allItems().reduce((m, i) => ((m[i.kind] = (m[i.kind] || 0) + 1), m), {}) }, log: S.log.slice(-120) };
     try { await navigator.clipboard.writeText(JSON.stringify(d, null, 2)); toast('Diagnóstico copiado.'); } catch (err) { download('KV_axonometria_diagnostico.json', new Blob([JSON.stringify(d, null, 2)])); }
   };
 }
