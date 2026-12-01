@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V46</title>
+<title>KV Axonometria — Beta V47</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -421,14 +421,16 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V46 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V47 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V46 */
+/* KV Axonometria — Beta V47 */
+/* V47: linhas elevadas quebravam o cálculo da sombra e o desenho sumia; sombra sobre os volumes isolada em try/catch.
+   V46 (anterior): */
 /* V46: superfícies 3D (polígonos com patch/laje sobre o terreno, envoltórias) e polígonos planos elevados também recebem a sombra dos volumes.
    V45 (anterior): */
 /* V45: status visível e diagnóstico da sombra sobre os edifícios (o que foi calculado e por que não apareceu).
@@ -520,7 +522,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V46';
+const VERSION = 'V47';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1430,7 +1432,7 @@ function bldgShadows(prisms, trees, noCast, sun, fast, meshes = [], flatsHi = []
   let sig = 0; for (let i = 0; i < prisms.length; i++) { const it = prisms[i]; const p = it.poly[0][0]; sig += (i + 1) * (it.z0 * 1.3 + it.z1 * 1.7 + p[0] * 0.011 + p[1] * 0.007 + it.poly[0].length) + (noCast[it.lk] ? 0.37 * (i + 1) : 0); }
   for (const t of trees) sig += t.pos[0] * 0.013 + t.pos[1] * 0.017 + t.zc + (noCast[t.lk] ? 0.5 : 0);
   meshes.forEach((m, i) => { const p = m.faces[0]?.[0]; if (p) sig += (i + 3) * (m.faces.length * 0.19 + p[0] * 0.003 + p[1] * 0.005 + p[2] * 0.7) + (noCast[m.lk] ? 0.29 : 0); });
-  flatsHi.forEach((m, i) => { const p = m.poly[0][0]; sig += (i + 5) * (m.z * 0.9 + p[0] * 0.002 + p[1] * 0.004); });
+  flatsHi.forEach((m, i) => { if (!m.poly?.[0]?.[0]) return; const p = m.poly[0][0]; sig += (i + 5) * (m.z * 0.9 + p[0] * 0.002 + p[1] * 0.004); });
   const key = `${sun.az.toFixed(3)}|${sun.alt.toFixed(3)}|${prisms.length}|${trees.length}|${meshes.length}|${flatsHi.length}|${sig.toFixed(4)}`;
   if (SHC.key === key) return SHC.map;
   if (fast || SHJ.key === key) return null; // arrastando, ou já calculando esta posição
@@ -1692,7 +1694,7 @@ function render(fast = false) {
   // V43: sombra sobre coberturas e fachadas (calculada no mundo, independente da vista; cache por sol + volumes)
   if (st.sh.on && st.sh.bldg === true) { if (!PC()) shSt('Biblioteca de recorte de polígonos não carregou: sombra sobre os edifícios indisponível.'); else if (!sunUp) shSt('Sol abaixo do horizonte nesta hora: sem sombra.'); else if (!prismsAll.length) shSt('Nenhum volume extrudado na vista para projetar sombra.'); }
   SHJ.drawn = 0;
-  if (sunUp && st.sh.bldg === true && PC()) {
+  if (sunUp && st.sh.bldg === true && PC()) try {
     const res = bldgShadows(prismsAll, trees, st.sh.noCast || {}, sun, fast, meshAll, flatHi);
     if (res) for (const f of faces) {
       if (!f.shk || f.shFill === 'none') continue; let mp = res.get(f.shk); if (!mp) continue; const fr = mp.fr; if (fr) mp = mp.mp; if (!mp.length) continue;
@@ -1700,7 +1702,7 @@ function render(fast = false) {
       const polysR = mp.map((pp) => pp.map((r) => r.slice(0, -1).map(toS)));
       f.extra = [...(f.extra || []), { t: 'shadow', g: f.op.g, polysR, color: st.sh.color, op: st.sh.op }]; SHJ.drawn++;
     }
-  }
+  } catch (e) { shSt('Falha na sombra sobre os edifícios: ' + e.message); log('Sombra sobre volumes: ' + e.message, true); }
   // ---- visibility: software depth buffer → painter order + visible silhouettes
   const q = fast ? 0.5 : (S._hiQ || NAV.z > 1.5) ? 2 : 1; const ZW = Math.ceil(W * q), ZH = Math.ceil(H * q);
   const tx = (p) => (p[0] * sc + ox) * q, ty = (p) => (p[1] * sc + oy) * q;
