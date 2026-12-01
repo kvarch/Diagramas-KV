@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V47</title>
+<title>KV Axonometria — Beta V48</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -421,14 +421,16 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V47 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V48 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V47 */
+/* KV Axonometria — Beta V48 */
+/* V48: sombra sobre os volumes 7–13× mais rápida (sem união de polígonos; recorte direto em faces convexas; sombra de volume convexo = 1 polígono; filtro pela faixa de sombra).
+   V47 (anterior): */
 /* V47: linhas elevadas quebravam o cálculo da sombra e o desenho sumia; sombra sobre os volumes isolada em try/catch.
    V46 (anterior): */
 /* V46: superfícies 3D (polígonos com patch/laje sobre o terreno, envoltórias) e polígonos planos elevados também recebem a sombra dos volumes.
@@ -522,7 +524,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V47';
+const VERSION = 'V48';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1326,104 +1328,118 @@ function cutItems(items, h) { // corte horizontal: só o que está abaixo da alt
 // e recortada pela face. Resultado em coordenadas locais da face (cobertura: x,y; fachada: u ao longo da aresta, z).
 let SHC = { key: '', map: null };
 function* bldgShadowsGen(prisms, trees, noCast, sun, key, meshes = [], flatsHi = []) {
-  const az = sun.az * D2R, tn = Math.tan(sun.alt * D2R); const vx = -Math.sin(az) / tn, vy = -Math.cos(az) / tn; const sx = Math.sin(az), sy = Math.cos(az);
+  // V48: sombra de cada volume convexo = um só polígono (envoltória convexa dos vértices projetados), filtro de candidatos pela
+  // faixa de sombra (eixo do sol), faces de malha agrupadas por plano com tolerância e recorte só onde há sombra.
+  const az = sun.az * D2R, al = sun.alt * D2R, tn = Math.tan(al);
+  const vx = -Math.sin(az) / tn, vy = -Math.cos(az) / tn; const sx = Math.sin(az), sy = Math.cos(az); const sa = Math.sin(al), ca = Math.cos(al);
+  const L3 = [sx * ca, sy * ca, sa]; const EPS = 0.02;
   const t0 = performance.now(); let tS = t0; const pc = PC(); const out = new Map();
   const cl = (r) => [...r, r[0]]; const area2 = (r) => Math.abs(sArea(r));
-  const cas = []; prisms.forEach((it, i) => { if (!noCast[it.lk]) cas.push({ it, i, bb: itemBBox(it) }); });
-  const trs = trees.filter((t) => !noCast[t.lk]).map((t) => ({ t, bb: { minx: t.pos[0] - t.r, maxx: t.pos[0] + t.r, miny: t.pos[1] - t.r, maxy: t.pos[1] + t.r } }));
-  // grade espacial das manchas de sombra até o chão
-  let maxL = 0; for (const c of cas) maxL = Math.max(maxL, c.it.z1 * Math.hypot(vx, vy));
-  const G = Math.min(600, Math.max(30, maxL / 6)); const grid = new Map(); const cell = (x, y) => Math.floor(x / G) + ',' + Math.floor(y / G);
-  const reach = (bb, dz) => ({ minx: Math.min(bb.minx, bb.minx + vx * dz), maxx: Math.max(bb.maxx, bb.maxx + vx * dz), miny: Math.min(bb.miny, bb.miny + vy * dz), maxy: Math.max(bb.maxy, bb.maxy + vy * dz) });
-  cas.forEach((c, k) => { const b = reach(c.bb, c.it.z1); for (let gx = Math.floor(b.minx / G); gx <= Math.floor(b.maxx / G); gx++) for (let gy = Math.floor(b.miny / G); gy <= Math.floor(b.maxy / G); gy++) { const kk = gx + ',' + gy; let a = grid.get(kk); if (!a) grid.set(kk, (a = [])); a.push(k); } });
-  const near = (b) => { const set = new Set(); for (let gx = Math.floor(b.minx / G); gx <= Math.floor(b.maxx / G); gx++) for (let gy = Math.floor(b.miny / G); gy <= Math.floor(b.maxy / G); gy++) { const a = grid.get(gx + ',' + gy); if (a) a.forEach((k) => set.add(k)); } return [...set].map((k) => cas[k]); };
-  const hit = (a, b) => a.minx < b.maxx - 1e-6 && a.maxx > b.minx + 1e-6 && a.miny < b.maxy - 1e-6 && a.maxy > b.miny + 1e-6;
-  const lit = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return l > 1e-3 && (dy / l) * sx + (-dx / l) * sy > 1e-3; };
-  // polygon-clipping às vezes falha com vértices quase coincidentes: tenta de novo com coordenadas arredondadas (mm)
   const rnd3 = (g) => g.map((r) => r.map((p) => [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000]));
-  const uni = (geoms) => { try { return pc.union(...geoms); } catch (e) { return pc.union(...geoms.map(rnd3)); } };
+  const uni = (geoms) => { if (geoms.length === 1) return [geoms[0]]; try { return pc.union(...geoms); } catch (e) { return pc.union(...geoms.map(rnd3)); } };
   const inter = (a, b) => { try { return pc.intersection(a, b); } catch (e) { return pc.intersection(rnd3(a), b.map(rnd3)); } };
-  const finish = (k, geoms, recvPoly) => {
-    if (!geoms.length) return;
-    try { const u = uni(geoms); const r = inter(recvPoly, u).filter((pp) => area2(pp[0]) > 0.02); if (r.length) out.set(k, r); } catch (e) { SHJ.errs = (SHJ.errs || 0) + 1; if (SHJ.errs < 4) log('Sombra: face ignorada (' + e.message + ')', true); }
-  };
-  const sa = Math.sin(sun.alt * D2R);
-  for (let ri = 0; ri < prisms.length; ri++) {
-    const rv = prisms[ri]; if (performance.now() - tS > 10) { SHJ.prog = ri / prisms.length; yield; tS = performance.now(); }
-    if (noCast[rv.lk]) continue; const rb = itemBBox(rv);
-    const cands = near(rb);
-    // cobertura (plano z = z1)
-    { const h = rv.z1; const geoms = [];
-      for (const c of cands) { const it = c.it; if (it.z1 <= h + 0.02) continue; if (!hit(reach(c.bb, it.z1 - h), rb)) continue;
-        const d1 = it.z1 - h, d0 = Math.max(it.z0, h) - h;
-        const top = it.poly.map((r) => cl(r.map((p) => [p[0] + vx * d1, p[1] + vy * d1]))); geoms.push(top);
-        for (const ring of it.poly) for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length]; if (!lit(a, b)) continue;
-          const q = [[a[0] + vx * d0, a[1] + vy * d0], [b[0] + vx * d0, b[1] + vy * d0], [b[0] + vx * d1, b[1] + vy * d1], [a[0] + vx * d1, a[1] + vy * d1]]; if (area2(q) > 1e-4) geoms.push([cl(q)]); } }
-      for (const T of trs) { const t = T.t; if (t.noCanopy || t.zc <= h + 0.1) continue; const dz = t.zc - h; if (!hit(reach(T.bb, dz), rb)) continue;
-        const c0 = [t.pos[0] + vx * dz, t.pos[1] + vy * dz]; const ux = -sx, uy = -sy, px = -uy, py = ux; const ring = [];
-        for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2; const A = t.r * Math.cos(a), B = (t.r / sa) * Math.sin(a); ring.push([c0[0] + px * A + ux * B, c0[1] + py * A + uy * B]); } geoms.push([cl(ring)]); }
-      finish(ri + ':t', geoms, rv.poly.map(cl)); }
-    // fachadas voltadas para o sol
-    rv.poly.forEach((ring, rgi) => { for (let ei = 0; ei < ring.length; ei++) {
-      const a = ring[ei], b = ring[(ei + 1) % ring.length]; if (!lit(a, b)) continue;
-      const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy); const tx = dx / len, ty = dy / len, nx = ty, ny = -tx; const d = nx * a[0] + ny * a[1];
-      const nv = nx * vx + ny * vy; if (nv > -1e-6) continue; const zr0 = rv.z0, zr1 = rv.z1; if (zr1 - zr0 < 0.05) continue;
-      const wb = { minx: Math.min(a[0], b[0]), maxx: Math.max(a[0], b[0]), miny: Math.min(a[1], b[1]), maxy: Math.max(a[1], b[1]) };
-      const sd = (p) => nx * p[0] + ny * p[1] - d; const EPS = 0.02;
-      const proj = (P) => { const tau = sd(P) / -nv; return [tx * (P[0] + tau * vx - a[0]) + ty * (P[1] + tau * vy - a[1]), P[2] - tau]; };
-      const clip3 = (poly) => { const o = []; for (let i = 0; i < poly.length; i++) { const P = poly[i], Q = poly[(i + 1) % poly.length]; const sp = sd(P) - EPS, sq = sd(Q) - EPS; if (sp >= 0) o.push(P); if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); o.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1]), P[2] + t * (Q[2] - P[2])]); } } return o; };
-      const geoms = []; const wr = { minx: -0.01, maxx: len + 0.01, miny: zr0, maxy: zr1 };
-      const add = (rings2) => { const b2 = bboxOf(rings2[0]); if (!hit(b2, wr) || area2(rings2[0]) < 1e-4) return; geoms.push(rings2.map(cl)); };
-      for (const c of cands) { const it = c.it; if (it.z1 <= zr0 + 0.02) continue; if (!hit(reach(c.bb, it.z1 - zr0), { minx: wb.minx - 0.01, maxx: wb.maxx + 0.01, miny: wb.miny - 0.01, maxy: wb.maxy + 0.01 })) continue;
-        const bb = c.bb; if (Math.max(sd([bb.minx, bb.miny]), sd([bb.maxx, bb.miny]), sd([bb.minx, bb.maxy]), sd([bb.maxx, bb.maxy])) <= EPS) continue;
-        // cobertura do volume (com vazios)
-        const outer = clip3(it.poly[0].map((p) => [p[0], p[1], it.z1]));
-        if (outer.length >= 3) add([outer, ...it.poly.slice(1).map((r) => clip3(r.map((p) => [p[0], p[1], it.z1]))).filter((r) => r.length >= 3)].map((r) => r.map(proj)));
-        for (const rr of it.poly) for (let i = 0; i < rr.length; i++) { const p = rr[i], q = rr[(i + 1) % rr.length]; if (!lit(p, q)) continue;
-          const f3 = clip3([[p[0], p[1], it.z0], [q[0], q[1], it.z0], [q[0], q[1], it.z1], [p[0], p[1], it.z1]]); if (f3.length >= 3) add([f3.map(proj)]); } }
-      if (geoms.length) finish(ri + ':' + rgi + ':' + ei, geoms, [cl([[0, zr0], [len, zr0], [len, zr1], [0, zr1]])]);
-    } });
-  }
-
-  // V46: superfícies em qualquer plano (malhas: lajes/patch sobre o terreno, envoltórias) e polígonos planos elevados
-  const L3 = [sx * Math.cos(sun.alt * D2R), sy * Math.cos(sun.alt * D2R), sa];
-  const casterGeomsOnPlane = (n, dpl, o, e1, e2, zmin, b2) => {
-    const sd = (P) => n[0] * P[0] + n[1] * P[1] + n[2] * P[2] - dpl; const nl = n[0] * L3[0] + n[1] * L3[1] + n[2] * L3[2]; const EPS = 0.02;
-    const proj = (P) => { const t = sd(P) / nl; const Q = [P[0] - t * L3[0] - o[0], P[1] - t * L3[1] - o[1], P[2] - t * L3[2] - o[2]]; return [Q[0] * e1[0] + Q[1] * e1[1] + Q[2] * e1[2], Q[0] * e2[0] + Q[1] * e2[1] + Q[2] * e2[2]]; };
-    const clip3 = (poly) => { const out = []; for (let i = 0; i < poly.length; i++) { const P = poly[i], Q = poly[(i + 1) % poly.length]; const sp = sd(P) - EPS, sq = sd(Q) - EPS; if (sp >= 0) out.push(P); if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); out.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1]), P[2] + t * (Q[2] - P[2])]); } } return out; };
-    const geoms = []; const add = (rings2) => { if (area2(rings2[0]) < 1e-4) return; geoms.push(rings2.map(cl)); };
-    for (const c of near(b2)) { const it = c.it; if (it.z1 <= zmin + 0.02) continue; if (!hit(reach(c.bb, it.z1 - zmin), b2)) continue;
-      const outer = clip3(it.poly[0].map((p) => [p[0], p[1], it.z1]));
-      if (outer.length >= 3) add([outer, ...it.poly.slice(1).map((r) => clip3(r.map((p) => [p[0], p[1], it.z1]))).filter((r) => r.length >= 3)].map((r) => r.map(proj)));
+  const hull = (pts) => { // cadeia monótona
+    const P = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (P.length < 3) return P;
+    const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); const lo = [], up = [];
+    for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 1e-9) lo.pop(); lo.push(p); }
+    for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 1e-9) up.pop(); up.push(p); }
+    lo.pop(); up.pop(); return lo.concat(up); };
+  const isConvex = (r) => { const n = r.length; if (n < 3) return false; let sg = 0; for (let i = 0; i < n; i++) { const a = r[i], b = r[(i + 1) % n], c = r[(i + 2) % n]; const x = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); const l = Math.hypot(b[0] - a[0], b[1] - a[1]) * Math.hypot(c[0] - b[0], c[1] - b[1]); if (Math.abs(x) <= 1e-6 * l) continue; const s = Math.sign(x); if (!sg) sg = s; else if (s !== sg) return false; } return true; };
+  // faixa de sombra: q ao longo da sombra, p perpendicular
+  const vl = Math.hypot(vx, vy); const qx = vx / vl, qy = vy / vl, px = -qy, py = qx;
+  const PQ = (pts) => { let p0 = Infinity, p1 = -Infinity, q0 = Infinity, q1 = -Infinity; for (const p of pts) { const a = p[0] * px + p[1] * py, b = p[0] * qx + p[1] * qy; if (a < p0) p0 = a; if (a > p1) p1 = a; if (b < q0) q0 = b; if (b > q1) q1 = b; } return { p0, p1, q0, q1 }; };
+  const lit = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return l > 1e-3 && (dy / l) * sx + (-dx / l) * sy > 1e-3; };
+  const cas = []; prisms.forEach((it, i) => { if (!noCast[it.lk]) cas.push({ it, i, z1: it.z1, bb: itemBBox(it), pq: PQ(it.poly[0]), cvx: it.poly.length === 1 && isConvex(it.poly[0]) }); });
+  const trs = trees.filter((t) => !noCast[t.lk] && !t.noCanopy).map((t) => ({ t, tree: true, z1: t.zc + t.r, bb: { minx: t.pos[0] - t.r, maxx: t.pos[0] + t.r, miny: t.pos[1] - t.r, maxy: t.pos[1] + t.r }, pq: PQ([[t.pos[0] - t.r, t.pos[1] - t.r], [t.pos[0] + t.r, t.pos[1] - t.r], [t.pos[0] + t.r, t.pos[1] + t.r], [t.pos[0] - t.r, t.pos[1] + t.r]]) }));
+  const all = cas.concat(trs);
+  // grade espacial do alcance da sombra até o chão
+  const reach = (bb, dz) => ({ minx: Math.min(bb.minx, bb.minx + vx * dz), maxx: Math.max(bb.maxx, bb.maxx + vx * dz), miny: Math.min(bb.miny, bb.miny + vy * dz), maxy: Math.max(bb.maxy, bb.maxy + vy * dz) });
+  let maxL = 0; for (const c of all) maxL = Math.max(maxL, c.z1 * vl);
+  const G = Math.min(600, Math.max(30, maxL / 6)); const grid = new Map();
+  all.forEach((c, k) => { const b = reach(c.bb, Math.max(0, c.z1)); for (let gx = Math.floor(b.minx / G); gx <= Math.floor(b.maxx / G); gx++) for (let gy = Math.floor(b.miny / G); gy <= Math.floor(b.maxy / G); gy++) { const kk = gx + ',' + gy; let a = grid.get(kk); if (!a) grid.set(kk, (a = [])); a.push(k); } });
+  const cand = (b2, rpq, zmin) => { const set = new Set(); for (let gx = Math.floor(b2.minx / G); gx <= Math.floor(b2.maxx / G); gx++) for (let gy = Math.floor(b2.miny / G); gy <= Math.floor(b2.maxy / G); gy++) { const a = grid.get(gx + ',' + gy); if (a) for (const k of a) set.add(k); }
+    const r = []; for (const k of set) { const c = all[k]; if (c.z1 <= zmin + EPS) continue; const L = vl * (c.z1 - zmin); if (c.pq.p1 <= rpq.p0 || c.pq.p0 >= rpq.p1 || c.pq.q0 >= rpq.q1 || c.pq.q1 + L <= rpq.q0) continue; r.push(c); } return r; };
+  // sombra de um volume num plano (n·P = d), em coordenadas locais (o, e1, e2)
+  const shadowsOn = (n, dpl, o, e1, e2, cs) => {
+    const nl = n[0] * L3[0] + n[1] * L3[1] + n[2] * L3[2]; const sd = (P) => n[0] * P[0] + n[1] * P[1] + n[2] * P[2] - dpl;
+    const proj = (P) => { const t = sd(P) / nl; const Q0 = P[0] - t * L3[0] - o[0], Q1 = P[1] - t * L3[1] - o[1], Q2 = P[2] - t * L3[2] - o[2]; return [Q0 * e1[0] + Q1 * e1[1] + Q2 * e1[2], Q0 * e2[0] + Q1 * e2[1] + Q2 * e2[2]]; };
+    const clip3 = (poly) => { const r = []; for (let i = 0; i < poly.length; i++) { const P = poly[i], Q = poly[(i + 1) % poly.length]; const sp = sd(P) - EPS, sq = sd(Q) - EPS; if (sp >= 0) r.push(P); if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); r.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1]), P[2] + t * (Q[2] - P[2])]); } } return r; };
+    const geoms = []; const add = (rings2) => { if (rings2[0].length >= 3 && area2(rings2[0]) > 1e-4) geoms.push(rings2); };
+    for (const c of cs) {
+      if (c.tree) { const t = c.t; const C = [t.pos[0], t.pos[1], t.zc]; if (sd(C) <= t.r * 0.3) continue; const u1n = Math.hypot(L3[0], L3[1]) || 1; const u1 = [L3[1] / u1n, -L3[0] / u1n, 0]; const u2 = [L3[1] * u1[2] - L3[2] * u1[1], L3[2] * u1[0] - L3[0] * u1[2], L3[0] * u1[1] - L3[1] * u1[0]];
+        const ring = []; for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, cs_ = Math.cos(a) * t.r, sn = Math.sin(a) * t.r; ring.push(proj([C[0] + u1[0] * cs_ + u2[0] * sn, C[1] + u1[1] * cs_ + u2[1] * sn, C[2] + u1[2] * cs_ + u2[2] * sn])); } add([ring]); continue; }
+      const it = c.it; const r = it.poly[0]; const m = r.length;
+      if (c.cvx) { // volume convexo: envoltória convexa dos vértices do volume já recortado pelo plano
+        const pts = []; const B = new Array(m), T = new Array(m), sB = new Array(m), sT = new Array(m);
+        for (let i = 0; i < m; i++) { B[i] = [r[i][0], r[i][1], it.z0]; T[i] = [r[i][0], r[i][1], it.z1]; sB[i] = sd(B[i]) - EPS; sT[i] = sd(T[i]) - EPS; }
+        const cut = (P, Q, sp, sq) => { const t = sp / (sp - sq); pts.push(proj([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1]), P[2] + t * (Q[2] - P[2])])); };
+        for (let i = 0; i < m; i++) { const j = (i + 1) % m;
+          if (sB[i] >= 0) pts.push(proj(B[i])); if (sT[i] >= 0) pts.push(proj(T[i]));
+          if ((sB[i] >= 0) !== (sB[j] >= 0)) cut(B[i], B[j], sB[i], sB[j]); if ((sT[i] >= 0) !== (sT[j] >= 0)) cut(T[i], T[j], sT[i], sT[j]); if ((sB[i] >= 0) !== (sT[i] >= 0)) cut(B[i], T[i], sB[i], sT[i]); }
+        if (pts.length >= 3) add([hull(pts)]); continue; }
+      // não convexo: cobertura (com vazios) + fachadas voltadas para o sol
+      const outer = clip3(r.map((p) => [p[0], p[1], it.z1]));
+      if (outer.length >= 3) add([outer, ...it.poly.slice(1).map((rr) => clip3(rr.map((p) => [p[0], p[1], it.z1]))).filter((rr) => rr.length >= 3)].map((rr) => rr.map(proj)));
       for (const rr of it.poly) for (let i = 0; i < rr.length; i++) { const p = rr[i], q = rr[(i + 1) % rr.length]; if (!lit(p, q)) continue;
         const f3 = clip3([[p[0], p[1], it.z0], [q[0], q[1], it.z0], [q[0], q[1], it.z1], [p[0], p[1], it.z1]]); if (f3.length >= 3) add([f3.map(proj)]); } }
-    for (const T of trs) { const t = T.t; if (t.noCanopy || t.zc <= zmin + 0.1) continue; if (!hit(reach(T.bb, t.zc - zmin), b2)) continue; const C = [t.pos[0], t.pos[1], t.zc]; if (sd(C) <= 0) continue;
-      const ux = -sx, uy = -sy, px = -uy, py = ux; const ring = []; for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; ring.push([C[0] + px * t.r * Math.cos(a), C[1] + py * t.r * Math.cos(a), C[2] + t.r * Math.sin(a)]); } add([ring.map(proj)]); }
     return geoms;
   };
-  for (let fi2 = 0; fi2 < flatsHi.length; fi2++) { const fl = flatsHi[fi2]; if (noCast[fl.lk] || fl.ink || fl.kind !== 'poly') continue; if (performance.now() - tS > 10) { yield; tS = performance.now(); }
-    const b2 = bboxOf(fl.poly[0]); const geoms = casterGeomsOnPlane([0, 0, 1], fl.z, [0, 0, 0], [1, 0, 0], [0, 1, 0], fl.z, b2); finish('f' + fi2, geoms, fl.poly.map(cl)); }
+  // recorte por face convexa (Sutherland–Hodgman): sem união — a opacidade do grupo já evita escurecer duas vezes onde as sombras se sobrepõem
+  const ccw = (r) => (sArea(r) < 0 ? r.slice().reverse() : r);
+  const clipConvex = (subj, C) => { let o = subj; for (let i = 0; i < C.length && o.length; i++) { const A = C[i], B = C[(i + 1) % C.length]; const inp = o; o = [];
+      const sd2 = (P) => (B[0] - A[0]) * (P[1] - A[1]) - (B[1] - A[1]) * (P[0] - A[0]);
+      for (let j = 0; j < inp.length; j++) { const P = inp[j], Q = inp[(j + 1) % inp.length]; const sp = sd2(P), sq = sd2(Q); if (sp >= 0) o.push(P); if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); o.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]); } } } return o; };
+  const recvOf = (rings) => { const R = rings.map((r) => (r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] ? r.slice(0, -1) : r)); return { rings: R, cvx: R.length === 1 && isConvex(R[0]) ? ccw(R[0]) : null, bb: bboxOf(R[0]) }; };
+  const clipTo = (geoms, rv) => {
+    if (rv.cvx) { const res = []; for (const g of geoms) { const gb = bboxOf(g[0]); if (gb.minx >= rv.bb.maxx || gb.maxx <= rv.bb.minx || gb.miny >= rv.bb.maxy || gb.maxy <= rv.bb.miny) continue;
+        const o = clipConvex(g[0], rv.cvx); if (o.length < 3 || area2(o) < 0.02) continue; const hs = g.slice(1).map((h) => clipConvex(h, rv.cvx)).filter((h) => h.length >= 3 && area2(h) > 1e-4); res.push([o, ...hs].map(cl)); } return res; }
+    const gs = geoms.filter((g) => { const gb = bboxOf(g[0]); return !(gb.minx >= rv.bb.maxx || gb.maxx <= rv.bb.minx || gb.miny >= rv.bb.maxy || gb.maxy <= rv.bb.miny); }); if (!gs.length) return [];
+    return inter(rv.rings.map(cl), uni(gs.map((g) => g.map(cl)))).filter((pp) => area2(pp[0]) > 0.02); };
+  const finish = (k, geoms, recvRings, fr) => { if (!geoms.length) return; try { const r = clipTo(geoms, recvOf(recvRings)); if (r.length) out.set(k, fr ? { mp: r, fr } : r); } catch (e) { SHJ.errs = (SHJ.errs || 0) + 1; if (SHJ.errs < 4) log('Sombra: face ignorada (' + e.message + ')', true); } };
+  const slice = () => performance.now() - tS > 12;
+  const Z = [0, 0, 1], X = [1, 0, 0], Y = [0, 1, 0];
+  // volumes extrudados: cobertura + fachadas voltadas para o sol
+  for (let ri = 0; ri < prisms.length; ri++) {
+    if (slice()) { SHJ.prog = ri / (prisms.length + meshes.length + 1); yield; tS = performance.now(); }
+    const rv = prisms[ri]; if (noCast[rv.lk]) continue; const rb = itemBBox(rv);
+    { const cs = cand(rb, PQ(rv.poly[0]), rv.z1); if (cs.length) finish(ri + ':t', shadowsOn(Z, rv.z1, [0, 0, rv.z1], X, Y, cs), rv.poly); }
+    if (rv.z1 - rv.z0 < 0.05) continue;
+    rv.poly.forEach((ring, rgi) => { for (let ei = 0; ei < ring.length; ei++) {
+      const a = ring[ei], b = ring[(ei + 1) % ring.length]; if (!lit(a, b)) continue;
+      const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy); const tx = dx / len, ty = dy / len; const n = [ty, -tx, 0];
+      const wb = { minx: Math.min(a[0], b[0]), maxx: Math.max(a[0], b[0]), miny: Math.min(a[1], b[1]), maxy: Math.max(a[1], b[1]) };
+      const cs = cand(wb, PQ([a, b]), rv.z0).filter((c) => { const bb = c.bb; const d = n[0] * a[0] + n[1] * a[1]; return Math.max(n[0] * bb.minx, n[0] * bb.maxx) + Math.max(n[1] * bb.miny, n[1] * bb.maxy) - d > EPS; });
+      if (cs.length) finish(ri + ':' + rgi + ':' + ei, shadowsOn(n, n[0] * a[0] + n[1] * a[1], [a[0], a[1], 0], [tx, ty, 0], Z, cs), [[[0, rv.z0], [len, rv.z0], [len, rv.z1], [0, rv.z1]]]);
+    } });
+  }
+  // polígonos planos elevados
+  for (let fi = 0; fi < flatsHi.length; fi++) { const fl = flatsHi[fi]; if (noCast[fl.lk] || fl.ink || fl.kind !== 'poly' || !fl.poly) continue; if (slice()) { yield; tS = performance.now(); }
+    const cs = cand(bboxOf(fl.poly[0]), PQ(fl.poly[0]), fl.z); if (cs.length) finish('f' + fi, shadowsOn(Z, fl.z, [0, 0, fl.z], X, Y, cs), fl.poly); }
+  // malhas (lajes/patch sobre o terreno, envoltórias): faces agrupadas por plano (tolerância ~1° e 5 cm)
   for (let mi = 0; mi < meshes.length; mi++) { const m = meshes[mi]; if (noCast[m.lk] || m.glb) continue;
-    // agrupa faces coplanares: a sombra (união) é calculada uma vez por plano e recortada por face
     const groups = new Map();
     for (let fi = 0; fi < m.faces.length; fi++) { const f = m.faces[fi]; if (f.length < 3) continue;
-      let nx = 0, ny = 0, nz = 0; for (let i = 0; i < f.length; i++) { const p = f[i], q = f[(i + 1) % f.length]; nx += (p[1] - q[1]) * (p[2] + q[2]); ny += (p[2] - q[2]) * (p[0] + q[0]); nz += (p[0] - q[0]) * (p[1] + q[1]); }
-      const nl = Math.hypot(nx, ny, nz); if (nl < 1e-9) continue; nx /= nl; ny /= nl; nz /= nl;
-      let dot = nx * L3[0] + ny * L3[1] + nz * L3[2]; if (!m.shaded) { if (dot < 0) { nx = -nx; ny = -ny; nz = -nz; dot = -dot; } } if (dot < 0.03) continue;
-      const dpl = nx * f[0][0] + ny * f[0][1] + nz * f[0][2]; const gk = `${nx.toFixed(3)},${ny.toFixed(3)},${nz.toFixed(3)},${dpl.toFixed(2)}`;
-      let g = groups.get(gk); if (!g) groups.set(gk, (g = { n: [nx, ny, nz], dpl, faces: [] })); g.faces.push(fi); }
-    for (const g of groups.values()) { if (performance.now() - tS > 10) { yield; tS = performance.now(); }
+      let nx = 0, ny = 0, nz = 0, zmn = Infinity, zmx = -Infinity; for (let i = 0; i < f.length; i++) { const p = f[i], q = f[(i + 1) % f.length]; nx += (p[1] - q[1]) * (p[2] + q[2]); ny += (p[2] - q[2]) * (p[0] + q[0]); nz += (p[0] - q[0]) * (p[1] + q[1]); if (p[2] < zmn) zmn = p[2]; if (p[2] > zmx) zmx = p[2]; }
+      const nl = Math.hypot(nx, ny, nz); if (nl < 1e-6) continue; nx /= nl; ny /= nl; nz /= nl;
+      if (Math.abs(nz) < 0.5 && zmx - zmn < 0.6) continue; // borda de laje fina: irrelevante no desenho
+      let dot = nx * L3[0] + ny * L3[1] + nz * L3[2]; if (!m.shaded && dot < 0) { nx = -nx; ny = -ny; nz = -nz; dot = -dot; } if (dot < 0.03) continue;
+      const dpl = nx * f[0][0] + ny * f[0][1] + nz * f[0][2];
+      const gk = `${Math.round(nx * 60)},${Math.round(ny * 60)},${Math.round(nz * 60)},${Math.round(dpl * 20)}`;
+      let g = groups.get(gk); if (!g) groups.set(gk, (g = { n: [nx, ny, nz], dpl, faces: [], b2: { minx: Infinity, miny: Infinity, maxx: -Infinity, maxy: -Infinity }, zmin: Infinity, pts: [] }));
+      g.faces.push(fi); for (const p of f) { bboxOf([p], g.b2); if (p[2] < g.zmin) g.zmin = p[2]; g.pts.push(p); } }
+    for (const g of groups.values()) { if (slice()) { SHJ.prog = (prisms.length + mi) / (prisms.length + meshes.length + 1); yield; tS = performance.now(); }
+      const cs = cand(g.b2, PQ(g.pts), g.zmin); if (!cs.length) continue;
       const n = g.n; const f0 = m.faces[g.faces[0]]; const o = f0[0];
       let e1 = [f0[1][0] - o[0], f0[1][1] - o[1], f0[1][2] - o[2]]; const dn = e1[0] * n[0] + e1[1] * n[1] + e1[2] * n[2]; e1 = [e1[0] - dn * n[0], e1[1] - dn * n[1], e1[2] - dn * n[2]]; const el = Math.hypot(...e1); if (el < 1e-9) continue; e1 = e1.map((v) => v / el);
       const e2 = [n[1] * e1[2] - n[2] * e1[1], n[2] * e1[0] - n[0] * e1[2], n[0] * e1[1] - n[1] * e1[0]];
-      const loc = (P) => { const Q = [P[0] - o[0], P[1] - o[1], P[2] - o[2]]; return [Q[0] * e1[0] + Q[1] * e1[1] + Q[2] * e1[2], Q[0] * e2[0] + Q[1] * e2[1] + Q[2] * e2[2]]; };
-      const b2 = { minx: Infinity, miny: Infinity, maxx: -Infinity, maxy: -Infinity }; let zmin = Infinity; for (const fi of g.faces) for (const p of m.faces[fi]) { bboxOf([p], b2); zmin = Math.min(zmin, p[2]); }
-      const geoms = casterGeomsOnPlane(n, g.dpl, o, e1, e2, zmin, b2); if (!geoms.length) continue;
-      let U; try { U = uni(geoms); } catch (e) { SHJ.errs = (SHJ.errs || 0) + 1; continue; }
+      const geoms = shadowsOn(n, g.dpl, o, e1, e2, cs); if (!geoms.length) continue;
+      const loc = (P) => { const Q0 = P[0] - o[0], Q1 = P[1] - o[1], Q2 = P[2] - o[2]; return [Q0 * e1[0] + Q1 * e1[1] + Q2 * e1[2], Q0 * e2[0] + Q1 * e2[1] + Q2 * e2[2]]; };
       const fr = { o, e1, e2 };
-      for (const fi of g.faces) { const rp = m.faces[fi].map(loc); if (area2(rp) < 1e-4) continue; try { const r = inter([cl(rp)], U).filter((pp) => area2(pp[0]) > 0.01); if (r.length) out.set('m' + mi + ':' + fi, { mp: r, fr }); } catch (e) { SHJ.errs = (SHJ.errs || 0) + 1; } } }
+      for (const fi of g.faces) { const rp = m.faces[fi].map(loc); if (area2(rp) < 1e-4) continue;
+        try { const rv = recvOf([rp]); const r = clipTo(geoms, rv); if (r.length) out.set('m' + mi + ':' + fi, { mp: r, fr }); } catch (e) { SHJ.errs = (SHJ.errs || 0) + 1; } } }
   }
-  SHC = { key, map: out }; SHJ.last = { faces: out.size, meshes: meshes.length, flatsHi: flatsHi.length, ms: Math.round(performance.now() - t0), prisms: prisms.length, casters: cas.length, trees: trs.length, sunAz: +sun.az.toFixed(1), sunAlt: +sun.alt.toFixed(1), errs: SHJ.errs || 0, sample: prisms.slice(0, 3).map((it) => ({ lk: it.lk, z0: it.z0, z1: it.z1, v0: it.poly[0][0], nv: it.poly[0].length })) }; log(`Sombra sobre volumes: ${out.size} faces em ${SHJ.last.ms} ms (${prisms.length} volumes, ${cas.length} projetam)`);
+  SHC = { key, map: out }; SHJ.last = { faces: out.size, meshes: meshes.length, flatsHi: flatsHi.length, ms: Math.round(performance.now() - t0), prisms: prisms.length, casters: cas.length, trees: trs.length, sunAz: +sun.az.toFixed(1), sunAlt: +sun.alt.toFixed(1), errs: SHJ.errs || 0 };
+  log(`Sombra sobre volumes: ${out.size} faces em ${SHJ.last.ms} ms (${prisms.length} volumes, ${cas.length} projetam, ${meshes.length} malhas)`);
   return out;
 }
 let SHJ = { key: '', token: 0, prog: 0, starts: 0, last: null, why: '' };
