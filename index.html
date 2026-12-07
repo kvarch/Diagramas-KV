@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V50</title>
+<title>KV Axonometria — Beta V51</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -421,14 +421,18 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V50 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V51 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V50 */
+/* KV Axonometria — Beta V51 */
+/* V51: abertura sem travar — publicação para o Pranchas pula vistas sem mudança (assinatura), renderiza uma vista por vez com pausas;
+   sombra sobre volumes: fila em segundo plano com cache por vista (publicação não cancela a vista ativa), união das peças feita no cálculo
+   (nunca na publicação).
+   V50 (anterior): */
 /* V50: sombra sobre volumes no SVG publicado = polígono único (união real), com fill-opacity no próprio path — no Pranchas não fica mais escura nem com falhas.
    V49 (anterior): */
 /* V49: formas côncavas (lajes em L/U, pátios) decompostas em partes convexas — sombra sobre volumes sem biblioteca de polígonos;
@@ -529,7 +533,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V50';
+const VERSION = 'V51';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1331,7 +1335,8 @@ function cutItems(items, h) { // corte horizontal: só o que está abaixo da alt
 /* ---------------- SOMBRA SOBRE OS VOLUMES (V43) ---------------- */
 // Para cada cobertura e cada fachada voltada para o sol: sombra dos volumes à frente (lado do sol), projetada no plano da face
 // e recortada pela face. Resultado em coordenadas locais da face (cobertura: x,y; fachada: u ao longo da aresta, z).
-let SHC = { key: '', map: null };
+const SHC = new Map(); // chave (sol + volumes da vista) → resultado; guarda várias vistas (LRU)
+const shcPut = (k, v) => { SHC.delete(k); SHC.set(k, v); while (SHC.size > 40) SHC.delete(SHC.keys().next().value); };
 function* bldgShadowsGen(prisms, trees, noCast, sun, key, meshes = [], flatsHi = []) {
   // V48: sombra de cada volume convexo = um só polígono (envoltória convexa dos vértices projetados), filtro de candidatos pela
   // faixa de sombra (eixo do sol), faces de malha agrupadas por plano com tolerância e recorte só onde há sombra.
@@ -1465,26 +1470,66 @@ function* bldgShadowsGen(prisms, trees, noCast, sun, key, meshes = [], flatsHi =
       for (const fi of g.faces) { const rp = m.faces[fi].map(loc); if (area2(rp) < 1e-4) continue;
         try { const r = clipTo(geoms, [ccw(rp)]); if (r.length) out.set('m' + mi + ':' + fi, { mp: r, fr }); } catch (e) { SHJ.errs = (SHJ.errs || 0) + 1; } } }
   }
-  SHC = { key, map: out }; SHJ.last = { faces: out.size, meshes: meshes.length, flatsHi: flatsHi.length, ms: Math.round(performance.now() - t0), prisms: prisms.length, casters: cas.length, trees: trs.length, sunAz: +sun.az.toFixed(1), sunAlt: +sun.alt.toFixed(1), errs: SHJ.errs || 0 };
+  // V51: faces com peças que se sobrepõem → peças disjuntas (diferença entre convexos, só aritmética: rápida e sem falhas).
+  // Assim a sombra sai igual em qualquer programa (sem escurecer na sobreposição nem abrir buracos com par/ímpar).
+  const ccwR = (r) => (sArea(r) < 0 ? r.slice().reverse() : r);
+  const minus = (A, B) => { // A − B (convexos, anti-horários) → lista de convexos disjuntos
+    const res = []; let cur = A;
+    for (let i = 0; i < B.length && cur.length >= 3; i++) { const P = B[i], Q = B[(i + 1) % B.length]; const ex = Q[0] - P[0], ey = Q[1] - P[1];
+      const sd = (X) => ex * (X[1] - P[1]) - ey * (X[0] - P[0]); const inn = [], outp = [];
+      for (let j = 0; j < cur.length; j++) { const X = cur[j], Y = cur[(j + 1) % cur.length]; const sx = sd(X), sy2 = sd(Y);
+        if (sx >= 0) inn.push(X); if (sx <= 0) outp.push(X);
+        if ((sx > 0 && sy2 < 0) || (sx < 0 && sy2 > 0)) { const t = sx / (sx - sy2); const Z = [X[0] + t * (Y[0] - X[0]), X[1] + t * (Y[1] - X[1])]; inn.push(Z); outp.push(Z); } }
+      if (outp.length >= 3 && Math.abs(sArea(outp)) > 1e-4) res.push(outp); cur = inn; }
+    return res; };
+  for (const [k, v] of out) {
+    const mp = v.mp || v; if (mp.length < 2) continue;
+    if (slice()) { yield; tS = performance.now(); }
+    const D = []; // peças disjuntas já aceitas
+    for (const pp of mp) { let frags = [ccwR(pp[0].slice(0, -1))];
+      for (const d of D) { if (!frags.length) break; const nf = []; for (const f of frags) { const fb = bboxOf(f); if (fb.minx >= d.bb.maxx || fb.maxx <= d.bb.minx || fb.miny >= d.bb.maxy || fb.maxy <= d.bb.miny) { nf.push(f); continue; } for (const g2 of minus(f, d.r)) nf.push(g2); } frags = nf; if (frags.length > 400) break; }
+      for (const f of frags) D.push({ r: f, bb: bboxOf(f) }); }
+    const dj = D.filter((d) => Math.abs(sArea(d.r)) > 0.005).map((d) => [cl(d.r)]);
+    if (v.mp) v.mp = dj; else out.set(k, dj);
+  }
+  SHJ.last = { faces: out.size, meshes: meshes.length, flatsHi: flatsHi.length, ms: Math.round(performance.now() - t0), prisms: prisms.length, casters: cas.length, trees: trs.length, sunAz: +sun.az.toFixed(1), sunAlt: +sun.alt.toFixed(1), errs: SHJ.errs || 0 };
   log(`Sombra sobre volumes: ${out.size} faces em ${SHJ.last.ms} ms (${prisms.length} volumes, ${cas.length} projetam, ${meshes.length} malhas)`);
   return out;
 }
-let SHJ = { key: '', token: 0, prog: 0, starts: 0, last: null, why: '' };
+let SHJ = { key: '', prog: 0, starts: 0, last: null, why: '', jobs: [], running: false, drawn: 0 };
 const shSt = (t) => { const el = document.getElementById('shBldgSt'); if (el) el.textContent = t; SHJ.why = t; };
+// Fila de cálculo em segundo plano: a vista ativa tem prioridade; vistas da publicação esperam a vez (não cancelam a ativa).
+function shRun() {
+  if (SHJ.running) return; SHJ.running = true;
+  const tick = () => {
+    const jobs = SHJ.jobs; if (!jobs.length) { SHJ.running = false; SHJ.key = ''; return; }
+    const job = jobs.find((j) => !j.pub) || jobs[0]; SHJ.key = job.key;
+    const t0 = performance.now(); let r = { done: false };
+    try { while (!r.done && performance.now() - t0 < 14) r = job.gen.next(); }
+    catch (e) { jobs.splice(jobs.indexOf(job), 1); log('Sombra sobre volumes falhou: ' + e.message, true); if (!job.pub) shSt('Falha no cálculo: ' + e.message); setTimeout(tick, 0); return; }
+    if (r.done) {
+      jobs.splice(jobs.indexOf(job), 1); shcPut(job.key, r.value);
+      if (job.pub) { if (!jobs.some((j) => j.pub)) { if (pubBusy) pubAgain = true; else schedulePublish(); } }
+      else { const L = SHJ.last; shSt(L.faces ? `Sombra calculada: ${L.faces} faces sombreadas em ${L.prisms} volumes (${(L.ms / 1000).toFixed(1)} s).` : `Cálculo concluído, mas nenhuma face recebeu sombra (${L.prisms} volumes, ${L.casters} projetam, sol a ${L.sunAlt}°).`); scheduleRender(false); }
+    } else if (!job.pub) shSt(`Calculando sombra sobre os edifícios… ${Math.round(SHJ.prog * 100)}%`);
+    else if (!jobs.some((j) => !j.pub)) shSt(`Calculando sombras das vistas publicadas… (${jobs.length} na fila)`);
+    setTimeout(tick, 0);
+  };
+  setTimeout(tick, 20);
+}
 function bldgShadows(prisms, trees, noCast, sun, fast, meshes = [], flatsHi = []) {
   let sig = 0; for (let i = 0; i < prisms.length; i++) { const it = prisms[i]; const p = it.poly[0][0]; sig += (i + 1) * (it.z0 * 1.3 + it.z1 * 1.7 + p[0] * 0.011 + p[1] * 0.007 + it.poly[0].length) + (noCast[it.lk] ? 0.37 * (i + 1) : 0); }
   for (const t of trees) sig += t.pos[0] * 0.013 + t.pos[1] * 0.017 + t.zc + (noCast[t.lk] ? 0.5 : 0);
   meshes.forEach((m, i) => { const p = m.faces[0]?.[0]; if (p) sig += (i + 3) * (m.faces.length * 0.19 + p[0] * 0.003 + p[1] * 0.005 + p[2] * 0.7) + (noCast[m.lk] ? 0.29 : 0); });
   flatsHi.forEach((m, i) => { if (!m.poly?.[0]?.[0]) return; const p = m.poly[0][0]; sig += (i + 5) * (m.z * 0.9 + p[0] * 0.002 + p[1] * 0.004); });
   const key = `${sun.az.toFixed(3)}|${sun.alt.toFixed(3)}|${prisms.length}|${trees.length}|${meshes.length}|${flatsHi.length}|${sig.toFixed(4)}`;
-  if (SHC.key === key) return SHC.map;
-  if (fast || SHJ.key === key) return null; // arrastando, ou já calculando esta posição
-  const token = ++SHJ.token; SHJ.key = key; SHJ.prog = 0; SHJ.errs = 0; SHJ.starts++; const gen = bldgShadowsGen(prisms, trees, noCast, sun, key, meshes, flatsHi); const st = document.getElementById('shBldgSt');
-  const step = () => { if (token !== SHJ.token) return; // cancelado: sol/volumes mudaram
-    let r; try { r = gen.next(); } catch (e) { SHJ.key = ''; log('Sombra sobre volumes falhou: ' + e.message, true); shSt('Falha no cálculo: ' + e.message); return; }
-    if (r.done) { SHJ.key = ''; const L = SHJ.last; shSt(L.faces ? `Sombra calculada: ${L.faces} faces sombreadas em ${L.prisms} volumes (${(L.ms / 1000).toFixed(1)} s).` : `Cálculo concluído, mas nenhuma face recebeu sombra (${L.prisms} volumes, ${L.casters} projetam, sol a ${L.sunAlt}°).`); scheduleRender(false); return; }
-    if (st) st.textContent = `Calculando sombra sobre os edifícios… ${Math.round(SHJ.prog * 100)}%`; setTimeout(step, 0); };
-  setTimeout(step, 30); return null;
+  if (SHC.has(key)) { const v = SHC.get(key); shcPut(key, v); return v; }
+  if (fast) return null; // arrastando: calcula ao soltar
+  const pub = !!S._pubRect; const jobs = SHJ.jobs; const ex = jobs.find((j) => j.key === key);
+  if (ex) { if (!pub) ex.pub = false; return null; }
+  if (!pub) for (let k = jobs.length - 1; k >= 0; k--) if (!jobs[k].pub) jobs.splice(k, 1); // posição de sol anterior da vista ativa: descarta
+  jobs.push({ key, pub, gen: bldgShadowsGen(prisms, trees, noCast, sun, key, meshes, flatsHi) }); SHJ.starts++; SHJ.prog = 0; SHJ.errs = 0;
+  shRun(); return null;
 }
 
 /* ---------------- RENDER ---------------- */
@@ -1736,9 +1781,9 @@ function render(fast = false) {
 
   // V43: sombra sobre coberturas e fachadas (calculada no mundo, independente da vista; cache por sol + volumes)
   if (st.sh.on && st.sh.bldg === true) { if (!PC()) shSt('Biblioteca de recorte de polígonos não carregou: sombra sobre os edifícios indisponível.'); else if (!sunUp) shSt('Sol abaixo do horizonte nesta hora: sem sombra.'); else if (!prismsAll.length) shSt('Nenhum volume extrudado na vista para projetar sombra.'); }
-  SHJ.drawn = 0;
+  SHJ.drawn = 0; S._shPend = false;
   if (sunUp && st.sh.bldg === true && PC()) try {
-    const res = bldgShadows(prismsAll, trees, st.sh.noCast || {}, sun, fast, meshAll, flatHi);
+    const res = bldgShadows(prismsAll, trees, st.sh.noCast || {}, sun, fast, meshAll, flatHi); if (!res && prismsAll.length) S._shPend = true;
     if (res) for (const f of faces) {
       if (!f.shk || f.shFill === 'none') continue; let mp = res.get(f.shk); if (!mp) continue; const fr = mp.fr; if (fr) mp = mp.mp; if (!mp.length) continue;
       const toS = fr ? (q) => V.P(fr.o[0] + fr.e1[0] * q[0] + fr.e2[0] * q[1], fr.o[1] + fr.e1[1] * q[0] + fr.e2[1] * q[1], fr.o[2] + fr.e1[2] * q[0] + fr.e2[2] * q[1]) : f.shw ? (q) => V.P(f.shw.a[0] + f.shw.tx * q[0], f.shw.a[1] + f.shw.ty * q[0], q[1]) : (q) => V.P(q[0], q[1], f.shz);
@@ -1919,14 +1964,9 @@ function render(fast = false) {
       if (o.sw > 0 && ld) out += `<path d="${ld}" fill="none" stroke="${o.stroke}" stroke-width="${o.sw}"${dash}${cap} stroke-linejoin="round"/>`;
     } else if (o.t === 'shadow') {
       let clipS = ''; if (o.clip) { const id = 'cp' + clipN++; defs.push(`<clipPath id="${id}"><path d="${o.clip.map(ringD).join('')}"/></clipPath>`); clipS = ` clip-path="url(#${id})"`; }
-      if (o.uni) { // sombra sobre volumes: peças convexas no mesmo sentido → um path, regra nonzero (união visual sem emendas)
-        const rings = o.polysR.map((rs) => rs[0]).map((r) => (sArea(r) < 0 ? r.slice().reverse() : r));
-        // publicação (Pranchas/arquivos): união real das peças + recorte pelo quadro → sem sobreposição, vale com qualquer regra de preenchimento
-        let d = '', rule = 'nonzero';
-        if (PR && PC()) { try { const fr = rings.map((r) => r.map(toF)); const u = PC().union(...fr.map((r) => [[...r, r[0]]])); const x = PC().intersection(u, rectPoly(PRR)); d = x.map((pp) => pp.map((r) => 'M' + r.slice(0, -1).map(F).join('L') + 'Z').join('')).join(''); rule = 'evenodd'; } catch (e) { d = ''; } }
-        if (!d && rule === 'nonzero') d = PR ? rings.map((r) => clipPolyD([r], false)).join('') : rings.map(ringD).join('');
-        // transparência no próprio path (não depende do grupo, que alguns importadores descartam)
-        if (d) out += `<g${clipS}><path d="${d}" fill="${o.color}" fill-opacity="${+(+o.op).toFixed(3)}" fill-rule="${rule}"/></g>`; return; }
+      if (o.uni) { // sombra sobre volumes: peças já unidas no cálculo (sem sobreposição) → um path, transparência no próprio path
+        const d = o.polysR.map((rs) => (PR ? clipPolyD(rs, false) : rs.map(ringD).join(''))).join('');
+        if (d) out += `<g${clipS}><path d="${d}" fill="${o.color}" fill-opacity="${+(+o.op).toFixed(3)}" fill-rule="evenodd"/></g>`; return; }
       const list = o.polysR || o.polys.map((r) => [r]);
       const ps = list.map((rs) => (PR ? clipPolyD(rs, false) : rs.map(ringD).join(''))).filter(Boolean);
       if (ps.length === 1) out += `<g${clipS}><path d="${ps[0]}" fill="${o.color}" fill-opacity="${+(+o.op).toFixed(3)}" fill-rule="evenodd"/></g>`; // um só path: transparência nele mesmo
@@ -2560,7 +2600,17 @@ async function drawArea() {
    Vista:  anexo kv-axono-view-<id>.json { fmt, id, name, rev, hash, savedAt, savedBy, w, h, svg }
    (arquivos acima de 8 MB vão em partes <nome>.partN, no mesmo formato do KV Pranchas) */
 const PUB_INDEX = 'kv-axono-views.json'; const pubAttName = (id) => `kv-axono-view-${id}.json`;
-let pubAtts = [], pubT = null, pubBusy = false, pubAgain = false; const pubHash = {}, pubKnown = {};
+let pubAtts = [], pubT = null, pubBusy = false, pubAgain = false; const pubHash = {}, pubKnown = {}, pubSig = {};
+// assinatura dos dados do desenho (muda quando o modelo muda) e de cada vista: vista com a mesma assinatura já publicada não é refeita
+let dataSigC = { ref: null, n: -1, v: '' };
+function dataSig() {
+  const all = allItems(); const ref = S.items; if (dataSigC.ref === ref && dataSigC.n === all.length && dataSigC.r === S.raster) return dataSigC.v;
+  let h = 0; const mix = (x) => { h = (h * 31 + (Math.round(x * 100) | 0)) | 0; };
+  for (const it of all) { mix(it.kind.length); mix(it.z0 ?? it.z ?? 0); mix(it.z1 ?? 0); const p = it.poly?.[0]?.[0] || it.pts?.[0] || it.pos || it.faces?.[0]?.[0]; if (p) { mix(p[0]); mix(p[1]); } if (it.id) for (let k = 0; k < String(it.id).length; k++) h = (h * 31 + String(it.id).charCodeAt(k)) | 0; }
+  const v = `${all.length}.${(h >>> 0).toString(36)}.${S.raster ? S.raster.W + 'x' + S.raster.H : 0}.${(S.glbItems || []).length}`;
+  dataSigC = { ref, n: all.length, r: S.raster, v }; return v;
+}
+function viewSig(i) { const v = S.versions[i]; const common = {}; for (const k of COMMON_STYLE_KEYS) common[k] = S.style[k]; return strHash(VERSION + '|' + dataSig() + '|' + S.W + 'x' + S.H + '|' + JSON.stringify(v) + '|' + JSON.stringify(common) + '|' + JSON.stringify(S.cropUI || null)); }
 function strHash(s) { let h = 0, g = 0; for (let i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) | 0; if ((i & 1023) === 0) g = (g * 17 + h) | 0; } return (h >>> 0).toString(36) + (g >>> 0).toString(36) + '-' + s.length; }
 async function pubRefreshAtts() { const raw = await call('fetchProjectDetails', [projId()], 20000); pubAtts = Array.isArray(raw?.attachments) ? raw.attachments : []; return pubAtts; }
 const pubAttBy = (n) => pubAtts.filter((a) => a && a.name === n).sort((a, b) => (+a.id || 0) - (+b.id || 0))[0] || null;
@@ -2579,7 +2629,7 @@ async function pubUpload(name, obj) {
 function renderVersionSVG(i) {
   const cur = S.av; setActive(i); const c = S.cropUI.on && S.cropUI.rect ? S.cropUI.rect : { x: 0, y: 0, w: S.W, h: S.H }; const r = { x: +c.x.toFixed(2), y: +c.y.toFixed(2), w: +c.w.toFixed(2), h: +c.h.toFixed(2) };
   S._pubRect = r; S._hiQ = true; let o = null;
-  try { render(false); if (S.lastSVG) o = { svg: S.lastSVG.replace(/^<svg[^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" data-generator="KV Axonometria Beta ${VERSION}" viewBox="${r.x} ${r.y} ${r.w} ${r.h}" width="${Math.round(r.w)}" height="${Math.round(r.h)}">`), w: r.w, h: r.h, upm: S.fit ? S.fit.s0 * S.view.zoom : null, view: { az: S.view.az, el: S.view.el, proj: S.view.proj, preset: S.view.preset } }; }
+  try { render(false); if (S.lastSVG) o = { shPending: !!S._shPend, svg: S.lastSVG.replace(/^<svg[^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" data-generator="KV Axonometria Beta ${VERSION}" viewBox="${r.x} ${r.y} ${r.w} ${r.h}" width="${Math.round(r.w)}" height="${Math.round(r.h)}">`), w: r.w, h: r.h, upm: S.fit ? S.fit.s0 * S.view.zoom : null, view: { az: S.view.az, el: S.view.el, proj: S.view.proj, preset: S.view.preset } }; }
   finally { S._pubRect = null; S._hiQ = false; setActive(cur); }
   return o;
 }
@@ -2599,14 +2649,24 @@ async function publishAll(force, manual) {
   if (pubBusy) { pubAgain = true; return; }
   pubBusy = true; clearTimeout(pubT);
   try {
-    const out = []; for (const { v, i } of list) { const o = renderVersionSVG(i); if (o) out.push({ v, o, h: strHash(o.svg) }); }
-    render(false);
+    let index = null;
+    const getIndex = async () => { if (index) return index; index = { fmt: 1, app: 'KV Axonometria', views: [] }; await pubRefreshAtts(); const ia = pubAttBy(PUB_INDEX);
+      if (ia) { try { const d = await pubFetch(ia); if (d && Array.isArray(d.views)) index = d; } catch (e) { log('Índice de publicação ilegível: ' + e.message, true); } } return index; };
+    // uma vista por vez, com pausa entre elas (a página continua respondendo); vistas sem mudança são puladas
+    const out = []; let nr = 0, skipped = 0;
+    for (const { v, i } of list) {
+      const sig = viewSig(i);
+      if (!force && pubSig[v.id] === sig) { skipped++; continue; }
+      if (!force && !pubSig[v.id]) { const idx = await getIndex(); const e = idx.views.find((q) => q.id === v.id); if (e && e.sig === sig && !e.shPending) { pubSig[v.id] = sig; pubHash[v.id] = e.hash; skipped++; continue; } }
+      setPubStatus(`Preparando “${v.name}”…`); await sleep(40);
+      if (!S.versions.includes(v)) continue; const ii = S.versions.indexOf(v);
+      const o = renderVersionSVG(ii); nr++; if (o) out.push({ v, o, h: strHash(o.svg), sig, shPending: o.shPending });
+    }
+    if (nr) render(false);
     const anyChange = force || out.some((x) => pubHash[x.v.id] !== x.h) || list.length !== Object.keys(pubHash).filter((id) => S.versions.some((v) => v.id === id && v.pub)).length || S._pubDirtyIndex;
-    if (!anyChange) { if (manual) toast('As vistas publicadas já estão atualizadas.'); return; }
+    if (!anyChange) { for (const x of out) if (!x.shPending) pubSig[x.v.id] = x.sig; setPubStatus(`${list.length} versão(ões) publicada(s) para o KV Pranchas — sem mudanças (${hm(Date.now())}).`); if (manual) toast('As vistas publicadas já estão atualizadas.'); return; }
     setPubStatus('Publicando…');
-    const me = await userName(); await pubRefreshAtts();
-    let index = { fmt: 1, app: 'KV Axonometria', views: [] }; const ia = pubAttBy(PUB_INDEX);
-    if (ia) { try { const d = await pubFetch(ia); if (d && Array.isArray(d.views)) index = d; } catch (e) { log('Índice de publicação ilegível: ' + e.message, true); } }
+    const me = await userName(); await getIndex();
     if (!force) for (const x of out) { const e = index.views.find((q) => q.id === x.v.id); if (e && e.hash === x.h) pubHash[x.v.id] = x.h; }
     let n = 0;
     for (const x of out) {
@@ -2614,10 +2674,11 @@ async function publishAll(force, manual) {
       setPubStatus(`Publicando “${x.v.name}”…`);
       const rev = Date.now().toString(36) + '-' + SESSION;
       const data = { fmt: 1, app: 'KV Axonometria', version: VERSION, projectId: projId(), id: x.v.id, name: x.v.name, rev, hash: x.h, savedAt: Date.now(), savedBy: me, w: x.o.w, h: x.o.h, upm: x.o.upm, view: x.o.view, svg: x.o.svg };
-      await pubUpload(pubAttName(x.v.id), data); pubHash[x.v.id] = x.h; n++;
-      const e = { id: x.v.id, name: x.v.name, rev, hash: x.h, savedAt: data.savedAt, savedBy: me, w: x.o.w, h: x.o.h, att: pubAttName(x.v.id) };
+      await pubUpload(pubAttName(x.v.id), data); pubHash[x.v.id] = x.h; n++; await sleep(20);
+      const e = { id: x.v.id, name: x.v.name, rev, hash: x.h, sig: x.sig, shPending: x.shPending || undefined, savedAt: data.savedAt, savedBy: me, w: x.o.w, h: x.o.h, att: pubAttName(x.v.id) };
       const k = index.views.findIndex((q) => q.id === x.v.id); if (k >= 0) index.views[k] = e; else index.views.push(e);
     }
+    for (const x of out) { if (!x.shPending) pubSig[x.v.id] = x.sig; const e = index.views.find((q) => q.id === x.v.id); if (e && e.hash === x.h && (e.sig !== x.sig || !!e.shPending !== !!x.shPending)) { e.sig = x.sig; e.shPending = x.shPending || undefined; S._pubDirtyIndex = true; } }
     const pubIds = new Set(list.map((x) => x.v.id)); const before = JSON.stringify(index.views.map((e) => [e.id, e.name]));
     index.views = index.views.filter((e) => pubIds.has(e.id) || !S.versions.some((v) => v.id === e.id));   // despublica as desmarcadas aqui
     index.views.forEach((e) => { const v = S.versions.find((q) => q.id === e.id); if (v) e.name = v.name; });
@@ -3228,7 +3289,7 @@ function wireUI() {
   $('#fileStyle').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { loadSnapshot(JSON.parse(await f.text())); renderVersions(); syncUI(); buildLayerUI(); buildStyleUI(); render(); persist(); toast('Configuração importada.'); } catch (err) { toast('Arquivo inválido.'); } e.target.value = ''; };
   $('#btnProbeGltf').onclick = probeGltf;
   $('#btnCopyDiag').onclick = async () => {
-    const d = { app: 'KV Axonometria', version: VERSION, mode: S.mode, inFrame: window.parent !== window, msgs: MSG, stateKeys: S.gs ? Object.keys(S.gs.attr || {}) : null, items: S.items.length, map: Object.fromEntries(Object.entries(S.mapItems).map(([k, v]) => [k, v.length])), ctx: S.ctxItems.length, raster: S.raster ? { W: S.raster.W, H: S.raster.H, bounds: S.raster.bounds } : null, versions: S.versions.map((v) => v.name), view: S.view, vis: S.vis, area: S.area, shadow: { on: S.style.sh.on, bldg: S.style.sh.bldg, noCast: S.style.sh.noCast, pcLoaded: !!PC(), sun: (() => { try { return sunPos(); } catch (e) { return String(e); } })(), running: !!SHJ.key, starts: SHJ.starts, progress: SHJ.prog, last: SHJ.last, drawnFaces: SHJ.drawn, status: SHJ.why, kinds: allItems().reduce((m, i) => ((m[i.kind] = (m[i.kind] || 0) + 1), m), {}) }, log: S.log.slice(-120) };
+    const d = { app: 'KV Axonometria', version: VERSION, mode: S.mode, inFrame: window.parent !== window, msgs: MSG, stateKeys: S.gs ? Object.keys(S.gs.attr || {}) : null, items: S.items.length, map: Object.fromEntries(Object.entries(S.mapItems).map(([k, v]) => [k, v.length])), ctx: S.ctxItems.length, raster: S.raster ? { W: S.raster.W, H: S.raster.H, bounds: S.raster.bounds } : null, versions: S.versions.map((v) => v.name), view: S.view, vis: S.vis, area: S.area, shadow: { on: S.style.sh.on, bldg: S.style.sh.bldg, noCast: S.style.sh.noCast, pcLoaded: !!PC(), sun: (() => { try { return sunPos(); } catch (e) { return String(e); } })(), running: !!SHJ.key, queue: SHJ.jobs.length, cached: SHC.size, starts: SHJ.starts, progress: SHJ.prog, last: SHJ.last, drawnFaces: SHJ.drawn, status: SHJ.why, kinds: allItems().reduce((m, i) => ((m[i.kind] = (m[i.kind] || 0) + 1), m), {}) }, log: S.log.slice(-120) };
     try { await navigator.clipboard.writeText(JSON.stringify(d, null, 2)); toast('Diagnóstico copiado.'); } catch (err) { download('KV_axonometria_diagnostico.json', new Blob([JSON.stringify(d, null, 2)])); }
   };
 }
