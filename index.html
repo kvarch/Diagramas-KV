@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V51</title>
+<title>KV Axonometria — Beta V52</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -421,14 +421,17 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V51 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V52 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V51 */
+/* KV Axonometria — Beta V52 */
+/* V52: sombra no terreno publicada para o Pranchas como um único path (nonzero, transparência no path) já recortado pela área do modelo
+   e pelo quadro — o Fabric aplicava a transparência peça a peça (sobreposições escureciam) e ignorava o clip-path.
+   V51 (anterior): */
 /* V51: abertura sem travar — publicação para o Pranchas pula vistas sem mudança (assinatura), renderiza uma vista por vez com pausas;
    sombra sobre volumes: fila em segundo plano com cache por vista (publicação não cancela a vista ativa), união das peças feita no cálculo
    (nunca na publicação).
@@ -533,7 +536,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V51';
+const VERSION = 'V52';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1532,6 +1535,17 @@ function bldgShadows(prisms, trees, noCast, sun, fast, meshes = [], flatsHi = []
   shRun(); return null;
 }
 
+/* recorte por polígono convexo (Sutherland–Hodgman) e partes convexas de um anel — usados na publicação */
+function clipCvx(subj, C) { let o = subj; for (let i = 0; i < C.length && o.length; i++) { const A = C[i], B = C[(i + 1) % C.length]; const inp = o; o = [];
+    const sd = (P) => (B[0] - A[0]) * (P[1] - A[1]) - (B[1] - A[1]) * (P[0] - A[0]);
+    for (let j = 0; j < inp.length; j++) { const P = inp[j], Q = inp[(j + 1) % inp.length]; const sp = sd(P), sq = sd(Q); if (sp >= 0) o.push(P); if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); o.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]); } } } return o; }
+const ccwRing = (r) => (sArea(r) < 0 ? r.slice().reverse() : r);
+function cvxRing(r) { const n = r.length; if (n < 3) return false; let sg = 0; for (let i = 0; i < n; i++) { const a = r[i], b = r[(i + 1) % n], c = r[(i + 2) % n]; const x = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (Math.abs(x) < 1e-9) continue; const s = Math.sign(x); if (!sg) sg = s; else if (s !== sg) return false; } return true; }
+function convexPartsOf(ring) { // anel → partes convexas (anti-horárias)
+  const r = ccwRing(ring); if (cvxRing(r)) return [r]; if (!window.earcut) return [r];
+  const flat = []; r.forEach((p) => flat.push(p[0], p[1])); const ids = window.earcut(flat, null, 2); const out = [];
+  for (let t = 0; t + 2 < ids.length; t += 3) { const tri = ccwRing([r[ids[t]], r[ids[t + 1]], r[ids[t + 2]]]); if (Math.abs(sArea(tri)) > 1e-9) out.push(tri); } return out; }
+
 /* ---------------- RENDER ---------------- */
 let rafId = 0, pendingFast = false;
 function scheduleRender(fast = false) { pendingFast = fast; if (rafId) return; rafId = requestAnimationFrame(() => { rafId = 0; render(pendingFast); }); }
@@ -1967,6 +1981,12 @@ function render(fast = false) {
       if (o.uni) { // sombra sobre volumes: peças já unidas no cálculo (sem sobreposição) → um path, transparência no próprio path
         const d = o.polysR.map((rs) => (PR ? clipPolyD(rs, false) : rs.map(ringD).join(''))).join('');
         if (d) out += `<g${clipS}><path d="${d}" fill="${o.color}" fill-opacity="${+(+o.op).toFixed(3)}" fill-rule="evenodd"/></g>`; return; }
+      if (PR && o.polys) { // publicação: um só path, peças no mesmo sentido (nonzero = união visual), transparência no path,
+        // recortado pela área do modelo e pelo quadro na própria geometria (o Pranchas/Fabric ignora clip-path e aplica opacidade peça a peça)
+        const parts = o.clip ? convexPartsOf(o.clip[0].map(toF)) : [null]; const frame = ccwRing(rectPoly(PRR)[0].slice(0, 4)); let d = '';
+        for (const r0 of o.polys) { const r = ccwRing(r0.map(toF)); if (r.length < 3) continue;
+          for (const ap of parts) { let q = ap ? clipCvx(r, ap) : r; if (q.length < 3) continue; q = clipCvx(q, frame); if (q.length < 3 || Math.abs(sArea(q)) < 0.01) continue; d += 'M' + q.map(F).join('L') + 'Z'; } }
+        if (d) out += `<path d="${d}" fill="${o.color}" fill-opacity="${+(+o.op).toFixed(3)}" fill-rule="nonzero"/>`; return; }
       const list = o.polysR || o.polys.map((r) => [r]);
       const ps = list.map((rs) => (PR ? clipPolyD(rs, false) : rs.map(ringD).join(''))).filter(Boolean);
       if (ps.length === 1) out += `<g${clipS}><path d="${ps[0]}" fill="${o.color}" fill-opacity="${+(+o.op).toFixed(3)}" fill-rule="evenodd"/></g>`; // um só path: transparência nele mesmo
