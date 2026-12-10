@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V52</title>
+<title>KV Axonometria — Beta V53</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -421,14 +421,17 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V52 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V53 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V52 */
+/* KV Axonometria — Beta V53 */
+/* V53: cor de linhas lida de mais propriedades (stroke, lineColor, strokeColor…); 
+   lista 'Cores deste layer' inclui cores de contorno e avisa linhas sem cor própria; diagnóstico com as propriedades de cor das linhas.
+   V52 (anterior): */
 /* V52: sombra no terreno publicada para o Pranchas como um único path (nonzero, transparência no path) já recortado pela área do modelo
    e pelo quadro — o Fabric aplicava a transparência peça a peça (sobreposições escureciam) e ignorava o clip-path.
    V51 (anterior): */
@@ -536,7 +539,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V52';
+const VERSION = 'V53';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1099,6 +1102,8 @@ function geomToParts(g, P) {
 
 
 /* ---------------- INGEST (Giraffe features → items) ---------------- */
+function lineColorProp(p) { for (const k of ['stroke', 'lineColor', 'strokeColor', 'line-color', 'line_color', '_stroke', '_lineColor', 'color', '_color', 'colour']) { const v = p[k]; if (v != null && v !== '' && v !== 'none' && v !== 'transparent') return v; } return null; }
+function colorProps(p) { const o = {}; for (const k of Object.keys(p || {})) if (/colou?r|stroke|fill|paint/i.test(k) && p[k] != null && typeof p[k] !== 'object') o[k] = p[k]; else if (/colou?r|stroke|paint|style/i.test(k) && p[k] && typeof p[k] === 'object') { try { o[k] = JSON.stringify(p[k]).slice(0, 160); } catch (e) {} } return o; }
 function propColor(p) { return p.color ?? p._color ?? p.fill ?? p.fillColor ?? p.colour ?? p['fill-color'] ?? p.stroke ?? null; }
 function featId(f) { return String(f?.properties?.id ?? f?.id ?? ''); }
 function patchMesh(polys, p) {
@@ -1156,7 +1161,7 @@ function pushFeature(list, f, src, P, opts = {}) {
   const thk = Math.min(+(p.slabThickness ?? p.slab_thickness ?? 0.3) || 0.3, isFinite(f2f) && f2f > 0 ? f2f / 2 : (z1 - z0) / 2);
   // contorno 2D calculado pelo Giraffe (traço, espessura e setas já resolvidos)
   const olG = f._display2dOutline?.geometry || p._display2dOutline?.geometry || null;
-  const inkHex = p.stroke ? toHex(p.stroke, meta.color) : meta.color;
+  const lcp = lineColorProp(p); const inkHex = lcp != null ? toHex(lcp, meta.color) : meta.color; const lineMeta = { colorReal: lcp != null, cprops: parts.lines.length ? colorProps(p) : undefined };
   const pushInk = (zz) => { if (!olG) return false; const op = geomToParts(olG, P); let n = 0; for (const pp of op.polys) { const o = orientPoly(pp); if (o.length) { list.push({ ...meta, color: inkHex, kind: 'poly', ink: true, poly: o, z: zz }); n++; } } return n > 0; };
   for (const poly of parts.polys) {
     const o = orientPoly(poly); if (!o.length || Math.abs(sArea(o[0])) < 0.01) continue;
@@ -1176,10 +1181,10 @@ function pushFeature(list, f, src, P, opts = {}) {
   if (parts.lines.length) {
     const inked = pushInk(z0);
     // com contorno pronto do Giraffe também guarda a linha de centro: usada quando o layer recebe um tipo de traço próprio
-    if (inked) { const lsA = { w: +p.strokeWidth || 0, dash: null, cap: p.strokeLinecap || null, aS: !!p.arrowStart, aE: !!p.arrowEnd, aSL: +p.arrowStartLength || 0, aEL: +p.arrowEndLength || 0, aSA: +p.arrowStartYawn || 40, aEA: +p.arrowEndYawn || 40 }; for (const l of parts.lines) if (l.length >= 2) list.push({ ...meta, color: inkHex, kind: 'line', pts: l, z: z0, ls: lsA, alt: true }); }
+    if (inked) { const lsA = { w: +p.strokeWidth || 0, dash: null, cap: p.strokeLinecap || null, aS: !!p.arrowStart, aE: !!p.arrowEnd, aSL: +p.arrowStartLength || 0, aEL: +p.arrowEndLength || 0, aSA: +p.arrowStartYawn || 40, aEA: +p.arrowEndYawn || 40 }; for (const l of parts.lines) if (l.length >= 2) list.push({ ...meta, ...lineMeta, color: inkHex, kind: 'line', pts: l, z: z0, ls: lsA, alt: true }); }
     if (!inked) {
       const ls = (p.strokeWidth != null || p.arrowEnd || p.arrowStart || p.strokeDasharray) ? { w: +p.strokeWidth || 0, dash: Array.isArray(p.strokeDasharray) && p.strokeDasharray.some((d) => +d > 0) ? p.strokeDasharray.map(Number) : null, cap: p.strokeLinecap || null, aS: !!p.arrowStart, aE: !!p.arrowEnd, aSL: +p.arrowStartLength || 0, aEL: +p.arrowEndLength || 0, aSA: +p.arrowStartYawn || 40, aEA: +p.arrowEndYawn || 40 } : null;
-      for (const l of parts.lines) if (l.length >= 2) list.push({ ...meta, color: inkHex, kind: 'line', pts: l, z: z0, ls });
+      for (const l of parts.lines) if (l.length >= 2) list.push({ ...meta, ...lineMeta, color: inkHex, kind: 'line', pts: l, z: z0, ls });
     }
   }
   const sk = f._skeletonStoriesLngLat || p._skeletonStoriesLngLat;
@@ -2822,7 +2827,7 @@ function buildStyleUI() {
     h += `<div class="grp-sec"><h3><span>${title}</span><span>${keys.length}</span></h3>`;
     for (const lk of keys) {
       const L = S.lstyle[lk]; const its = by[lk]; const lineOnly = its.every((i) => i.kind === 'line' || i.ink); const id = 'g' + Math.abs([...lk].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7));
-      const colors = {}; its.forEach((i) => { if (i.color && i.colorReal !== false) colors[i.color] = (colors[i.color] || 0) + 1; });
+      const colors = {}; let noColLines = 0; its.forEach((i) => { if (i.color && i.colorReal !== false) colors[i.color] = (colors[i.color] || 0) + 1; else if (i.kind === 'line' && !i.alt) noColLines++; if (i.strokeHex) colors[i.strokeHex] = (colors[i.strokeHex] || 0) + 1; });
       const showFill = !lineOnly && (cm === 'paleta' || lk.startsWith('ctx|') || its.some((i) => fillOf(i) === L.fill));
       const useOv = cm === 'uso' && lk.startsWith('draw|') && !lineOnly;
       const sw = lineOnly ? (cm === 'giraffe' && its[0].color ? its[0].color : 'transparent') : (cm === 'paleta' || lk.startsWith('ctx|') ? L.fill : fillOf(its[0]));
@@ -2835,7 +2840,7 @@ function buildStyleUI() {
         ${its.some((i) => i.kind === 'prism' && i.lv > 1) ? `<div class="field"><label for="${id}v">Pavimentos</label><div class="ctl"><input type="number" id="${id}v" data-k="floorW" min="0" max="12" step="0.1" value="${L.floorW ?? ''}" placeholder="= linha (${L.strokeW})" aria-label="Espessura das linhas de pavimento"><input type="color" data-k="floorC" value="${toHex(L.floorC || L.stroke)}" aria-label="Cor das linhas de pavimento"><button class="icon" data-preset="floorC" aria-label="Cor dos pavimentos igual à da linha" title="Igual à linha"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9a8 8 0 1 1 1 9"/><path d="M5 4v5h5"/></svg></button></div></div>` : ''}
         ${its.some((i) => i.kind === 'prism') ? `<div class="field"><label for="${id}h">Ocultas</label><div class="ctl"><select id="${id}h" data-k="hidMode" aria-label="Arestas ocultas deste layer"><option value="" ${!L.hidMode ? 'selected' : ''}>Padrão (${S.style.hid?.on ? 'mostrar' : 'esconder'})</option><option value="on" ${L.hidMode === 'on' ? 'selected' : ''}>Mostrar</option><option value="off" ${L.hidMode === 'off' ? 'selected' : ''}>Esconder</option></select><input type="number" data-k="hidW" min="0" max="12" step="0.1" value="${L.hidW ?? ''}" placeholder="${S.style.hid?.w ?? 0.5}" aria-label="Espessura das arestas ocultas deste layer"><input type="color" data-k="hidC" value="${toHex(L.hidC || S.style.hid?.color || '#8E9196')}" aria-label="Cor das arestas ocultas deste layer"><button class="icon" data-preset="hidC" aria-label="Cor das ocultas igual à geral" title="Igual à geral"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9a8 8 0 1 1 1 9"/><path d="M5 4v5h5"/></svg></button></div></div>` : ''}
         <div class="field"><label for="${id}d">Traço</label><div class="ctl"><select id="${id}d" data-k="dash">${DASH_OPTS.map(([v, l]) => `<option value="${v}" ${L.dash === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
-        ${cm === 'giraffe' && !lk.startsWith('ctx|') && Object.keys(colors).length ? `<div class="colors"><div class="lbl" style="font-size:13px;color:var(--md-sys-color-on-surface-variant)">Cores deste layer</div>${Object.keys(colors).map((c) => `<div class="crow"><span class="orig" style="background:${c}" title="Original ${c}"></span><span class="arrow" aria-hidden="true">→</span><input type="color" data-cmap="${c}" value="${toHex(S.colorMap[lk]?.[c] || c)}" aria-label="Substituir ${c}"><span class="ct">${c} · ${colors[c]}</span><button class="icon" data-creset="${c}" aria-label="Voltar à cor original ${c}" title="Cor original"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9a8 8 0 1 1 1 9"/><path d="M5 4v5h5"/></svg></button></div>`).join('')}</div>` : ''}
+        ${cm === 'giraffe' && !lk.startsWith('ctx|') && noColLines ? `<p class="hint" style="margin:4px 0">${noColLines} linha(s) sem cor própria no Giraffe: usam a cor de Traço deste layer.</p>` : ''}${cm === 'giraffe' && !lk.startsWith('ctx|') && Object.keys(colors).length ? `<div class="colors"><div class="lbl" style="font-size:13px;color:var(--md-sys-color-on-surface-variant)">Cores deste layer</div>${Object.keys(colors).map((c) => `<div class="crow"><span class="orig" style="background:${c}" title="Original ${c}"></span><span class="arrow" aria-hidden="true">→</span><input type="color" data-cmap="${c}" value="${toHex(S.colorMap[lk]?.[c] || c)}" aria-label="Substituir ${c}"><span class="ct">${c} · ${colors[c]}</span><button class="icon" data-creset="${c}" aria-label="Voltar à cor original ${c}" title="Cor original"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9a8 8 0 1 1 1 9"/><path d="M5 4v5h5"/></svg></button></div>`).join('')}</div>` : ''}
       </div></details></div>`;
     }
     h += '</div>';
@@ -3309,7 +3314,7 @@ function wireUI() {
   $('#fileStyle').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { loadSnapshot(JSON.parse(await f.text())); renderVersions(); syncUI(); buildLayerUI(); buildStyleUI(); render(); persist(); toast('Configuração importada.'); } catch (err) { toast('Arquivo inválido.'); } e.target.value = ''; };
   $('#btnProbeGltf').onclick = probeGltf;
   $('#btnCopyDiag').onclick = async () => {
-    const d = { app: 'KV Axonometria', version: VERSION, mode: S.mode, inFrame: window.parent !== window, msgs: MSG, stateKeys: S.gs ? Object.keys(S.gs.attr || {}) : null, items: S.items.length, map: Object.fromEntries(Object.entries(S.mapItems).map(([k, v]) => [k, v.length])), ctx: S.ctxItems.length, raster: S.raster ? { W: S.raster.W, H: S.raster.H, bounds: S.raster.bounds } : null, versions: S.versions.map((v) => v.name), view: S.view, vis: S.vis, area: S.area, shadow: { on: S.style.sh.on, bldg: S.style.sh.bldg, noCast: S.style.sh.noCast, pcLoaded: !!PC(), sun: (() => { try { return sunPos(); } catch (e) { return String(e); } })(), running: !!SHJ.key, queue: SHJ.jobs.length, cached: SHC.size, starts: SHJ.starts, progress: SHJ.prog, last: SHJ.last, drawnFaces: SHJ.drawn, status: SHJ.why, kinds: allItems().reduce((m, i) => ((m[i.kind] = (m[i.kind] || 0) + 1), m), {}) }, log: S.log.slice(-120) };
+    const d = { app: 'KV Axonometria', version: VERSION, mode: S.mode, inFrame: window.parent !== window, msgs: MSG, stateKeys: S.gs ? Object.keys(S.gs.attr || {}) : null, items: S.items.length, map: Object.fromEntries(Object.entries(S.mapItems).map(([k, v]) => [k, v.length])), ctx: S.ctxItems.length, raster: S.raster ? { W: S.raster.W, H: S.raster.H, bounds: S.raster.bounds } : null, versions: S.versions.map((v) => v.name), view: S.view, vis: S.vis, area: S.area, lineColors: (() => { const o = {}; for (const it of allItems()) { if (it.kind !== 'line' || it.alt || !it.lk.startsWith('draw|')) continue; const a = (o[lkName(it.lk)] = o[lkName(it.lk)] || { n: 0, semCor: 0, cores: {}, exemplos: [] }); a.n++; if (it.colorReal === false) a.semCor++; else a.cores[it.color] = (a.cores[it.color] || 0) + 1; if (a.exemplos.length < 3 && it.cprops) a.exemplos.push({ id: it.id, props: it.cprops }); } return o; })(), shadow: { on: S.style.sh.on, bldg: S.style.sh.bldg, noCast: S.style.sh.noCast, pcLoaded: !!PC(), sun: (() => { try { return sunPos(); } catch (e) { return String(e); } })(), running: !!SHJ.key, queue: SHJ.jobs.length, cached: SHC.size, starts: SHJ.starts, progress: SHJ.prog, last: SHJ.last, drawnFaces: SHJ.drawn, status: SHJ.why, kinds: allItems().reduce((m, i) => ((m[i.kind] = (m[i.kind] || 0) + 1), m), {}) }, log: S.log.slice(-120) };
     try { await navigator.clipboard.writeText(JSON.stringify(d, null, 2)); toast('Diagnóstico copiado.'); } catch (err) { download('KV_axonometria_diagnostico.json', new Blob([JSON.stringify(d, null, 2)])); }
   };
 }
