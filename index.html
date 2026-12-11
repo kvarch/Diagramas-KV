@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V55</title>
+<title>KV Axonometria — Beta V56</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -326,6 +326,11 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="field"><label for="baseSrc">Fonte do mapa base, 3D Buildings e árvores</label><div class="ctl"><select id="baseSrc"><option value="giraffe">Mapa do Giraffe</option><option value="osm">OpenStreetMap (pela área)</option></select></div></div>
     <p class="hint">Tudo é cortado no limite, como numa maquete (o desenho do projeto também, se a opção acima estiver ligada). O limite desenhado fica salvo no projeto. Com “Mapa do Giraffe”, o mapa base, 3D Buildings e árvores vêm do que o mapa do Giraffe tem carregado (enquadre a área); se o Giraffe permitir leitura por área, ela é usada automaticamente. “OpenStreetMap” lê sempre a área inteira, independente da tela.</p>
 
+    <h2>Relevo do mapa base</h2>
+    <p class="hint">Ligue “Mapa base · relevo 3D” em Layers para ler o terreno 3D do Giraffe (o relevo que aparece com o 3D do mapa ligado). Ele vira superfície no desenho e é usado no solo cortado e no corte vertical.</p>
+    <div class="field"><label for="terrDz">Ajuste vertical (m)</label><div class="ctl"><input type="range" id="terrDz" min="-50" max="50" step="0.5"><input type="number" id="terrDzN" min="-2000" max="2000" step="0.5" aria-label="Ajuste vertical do relevo em metros"></div></div>
+    <div class="row"><button id="btnTerrReload">Ler o relevo de novo</button></div>
+    <p class="hint" id="terrInfo" aria-live="polite">A cota zero do relevo é a do centro da área do modelo; o ajuste sobe ou desce o relevo em relação aos volumes.</p>
     <h2>Imagem do mapa / análise</h2>
     <p class="hint">Para horas de sol ou o próprio mapa base: deixe a análise visível no Giraffe com norte para cima e capture. A imagem vai para o plano do terreno.</p>
     <div class="field"><label for="viewSel">Vista do Giraffe</label><div class="ctl"><select id="viewSel"><option value="">— nenhuma —</option></select><button id="btnActivateView">Ativar</button></div></div>
@@ -438,14 +443,17 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V55 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V56 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V55 */
+/* KV Axonometria — Beta V56 */
+/* V56: relevo 3D do mapa base do Giraffe (getTerrainMeshes) como layer 'Mapa base · relevo 3D': leitura tolerante a formatos,
+   recorte na área, simplificação, cota zero no centro da área + ajuste vertical; diagnóstico completo do retorno.
+   V55 (anterior): */
 /* V55: solo cortado da área do modelo segue o relevo (perfil dos elementos com patch em cada lado da área).
    V54 (anterior): */
 /* V54: corte vertical (elevação/corte) por uma linha desenhada no mapa, com sentido de vista; terreno/relevo cortado com
@@ -561,7 +569,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V55';
+const VERSION = 'V56';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1726,7 +1734,7 @@ function robustItemsBox() {
 }
 
 function render(fast = false) {
-  ensureStyles();
+  ensureStyles(); if (S._terr && isVis('map|' + TERR_KEY)) buildTerrItems(false);
   const V = makeView(S.view); const R = areaRect(); const st = S.style; const LS = S.lstyle;
   const W = S.W, H = S.H;
   const fb = fitBox(V, R);
@@ -2450,6 +2458,101 @@ async function fetchLayerFeatures(n, SL) {
   return feats;
 }
 const BASE_VEC = 'Mapa base (vetorial)';
+/* ---------------- RELEVO 3D DO MAPA BASE (V56) ---------------- */
+const TERR_KEY = 'Mapa base · relevo 3D';
+function shapeOf(o, d = 0) {
+  if (o == null) return null; if (typeof o !== 'object') return typeof o === 'string' ? `string(${o.length})` : typeof o === 'number' ? o : typeof o;
+  if (ArrayBuffer.isView(o)) return `typed(${o.length})`; if (Array.isArray(o)) return d > 3 ? `array(${o.length})` : [`array(${o.length})`, o.length ? shapeOf(o[0], d + 1) : null];
+  if (d > 3) return 'object'; const r = {}; for (const k of Object.keys(o).slice(0, 14)) r[k] = shapeOf(o[k], d + 1); return r;
+}
+function parseTerrainMeshes(raw) {
+  const diag = { rawType: raw == null ? 'null' : Array.isArray(raw) ? 'array' : typeof raw }; let data = raw;
+  if (typeof raw === 'string') { diag.rawLen = raw.length; try { data = JSON.parse(raw); } catch (e) { diag.err = 'JSON inválido: ' + e.message; diag.head = raw.slice(0, 400); return { meshes: [], diag }; } }
+  diag.shape = shapeOf(data);
+  const numArr = (a) => { if (a == null) return null; if (ArrayBuffer.isView(a)) return Array.from(a);
+    if (Array.isArray(a)) { if (!a.length) return null; if (Array.isArray(a[0])) return a.flat(); return typeof a[0] === 'number' ? a : null; }
+    if (typeof a === 'object') { const ks = Object.keys(a); if (ks.length > 2 && ks.every((k) => /^\d+$/.test(k))) return ks.map(Number).sort((x, y) => x - y).map((k) => +a[k]); if (a.array) return numArr(a.array); if (a.data) return numArr(a.data); if (a.values) return numArr(a.values); }
+    return null; };
+  const POS = ['positions', 'position', 'vertices', 'verts', 'vertexes', 'points', 'coords', 'coordinates', 'xyz', 'POSITION'], IDX = ['indices', 'index', 'faces', 'triangles', 'tris', 'elements'];
+  const meshes = []; const seen = new Set();
+  const walk = (o, depth, ctx) => {
+    if (!o || typeof o !== 'object' || depth > 7 || seen.has(o) || ArrayBuffer.isView(o)) return; seen.add(o);
+    if (!Array.isArray(o)) {
+      const src = o.attributes && typeof o.attributes === 'object' ? { ...o, ...o.attributes } : o; const pk = POS.find((k) => src[k] != null);
+      if (pk) { const pos = numArr(src[pk]); if (pos && pos.length >= 9) { const ik = IDX.find((k) => src[k] != null);
+          const stride = Array.isArray(src[pk]) && Array.isArray(src[pk][0]) ? src[pk][0].length : +(src.stride || src.itemSize || 3) || 3;
+          const org = numArr(o.origin || o.center || o.offset || o.translation) || ctx.origin;
+          meshes.push({ pos, idx: ik ? numArr(src[ik]) : null, stride, origin: org, matrix: numArr(o.matrix || o.transform), keys: Object.keys(o).slice(0, 16) }); return; } }
+      const org = numArr(o.origin || o.center || o.offset) || ctx.origin;
+      for (const k of Object.keys(o)) walk(o[k], depth + 1, { origin: org });
+    } else for (const v of o) if (v && typeof v === 'object') walk(v, depth + 1, ctx);
+  };
+  walk(data, 0, {});
+  diag.meshes = meshes.length; diag.vertices = meshes.reduce((n, m) => n + Math.floor(m.pos.length / m.stride), 0);
+  diag.sample = meshes.slice(0, 2).map((m) => ({ keys: m.keys, stride: m.stride, nPos: m.pos.length, nIdx: m.idx ? m.idx.length : 0, first: m.pos.slice(0, 9), origin: m.origin, matrix: m.matrix ? m.matrix.slice(0, 16) : null }));
+  return { meshes, diag };
+}
+function terrLocalOffset() { // origem das coordenadas locais do Giraffe no nosso sistema (calibrada por um elemento com _projected)
+  const P = S.projector; const fs = S.gs?.get('rawSections')?.features || [];
+  for (const f of fs) { const pr = f._projected || f.properties?._projected; const ll = firstCoord(f.geometry); let q = pr; while (Array.isArray(q) && Array.isArray(q[0])) q = q[0];
+    if (Array.isArray(q) && typeof q[0] === 'number' && ll) { const w = P.forward(ll); return { off: [w[0] - q[0], w[1] - q[1]], how: '_projected' }; } }
+  const og = S.gs?.get('projectOrigin'); return { off: og ? P.forward(og) : [0, 0], how: og ? 'projectOrigin' : 'nenhuma' };
+}
+function terrainToWorld(meshes, diag) {
+  const P = S.projector || ensureProjector(originLL()); if (!P) return [];
+  const m4 = (M, x, y, z) => [M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14]];
+  const V3 = (m) => { const out = []; const o = m.origin || [0, 0, 0]; for (let i = 0; i + 2 < m.pos.length + 1 && i + m.stride - 1 < m.pos.length; i += m.stride) { let x = m.pos[i], y = m.pos[i + 1], z = m.stride >= 3 ? m.pos[i + 2] : 0; if (m.matrix && m.matrix.length === 16) [x, y, z] = m4(m.matrix, x, y, z); out.push([x + (+o[0] || 0), y + (+o[1] || 0), z + (+o[2] || 0)]); } return out; };
+  const all = meshes.map(V3); const smp = all.flat().filter((_, i) => i % 7 === 0).slice(0, 4000); if (!smp.length) return [];
+  const rng = (k) => { let a = Infinity, b = -Infinity; for (const p of smp) { if (p[k] < a) a = p[k]; if (p[k] > b) b = p[k]; } return [a, b]; };
+  const rx = rng(0), ry = rng(1), rz = rng(2); const mx = Math.max(Math.abs(rx[0]), Math.abs(rx[1])), my = Math.max(Math.abs(ry[0]), Math.abs(ry[1]));
+  let kind = mx <= 180 && my <= 90 && rx[1] - rx[0] < 1 ? 'lnglat' : mx > 2e5 || my > 2e5 ? 'mercator' : 'local';
+  const spanY = ry[1] - ry[0], spanZ = rz[1] - rz[0], spanX = rx[1] - rx[0]; const yUp = kind === 'local' && spanY < 0.35 * Math.min(spanX, spanZ) && spanZ > spanY;
+  const lo = kind === 'local' ? terrLocalOffset() : { off: [0, 0], how: '-' };
+  diag.coord = { kind, yUp, offsetHow: lo.how, rangeX: rx, rangeY: ry, rangeZ: rz };
+  const toW = (p) => { if (kind === 'lnglat') { const w = P.forward([p[0], p[1]]); return [w[0], w[1], p[2]]; }
+    if (kind === 'mercator') { const w = P.forward([(p[0] / 6378137) * 180 / Math.PI, (2 * Math.atan(Math.exp(p[1] / 6378137)) - Math.PI / 2) * 180 / Math.PI]); return [w[0], w[1], p[2]]; }
+    return yUp ? [p[0] + lo.off[0], -p[2] + lo.off[1], p[1]] : [p[0] + lo.off[0], p[1] + lo.off[1], p[2]]; };
+  const tris = [];
+  meshes.forEach((m, mi) => { const W = all[mi].map(toW); const idx = m.idx && m.idx.length >= 3 ? m.idx : W.map((_, i) => i);
+    for (let t = 0; t + 2 < idx.length; t += 3) { const a = W[idx[t]], b = W[idx[t + 1]], c = W[idx[t + 2]]; if (a && b && c && isFinite(a[2] + b[2] + c[2])) tris.push([a, b, c]); } });
+  return tris;
+}
+async function captureTerrain() {
+  const t0 = performance.now(); let raw, src = 'giraffe';
+  if (S.mode === 'demo') { // relevo sintético em lng/lat com cota absoluta, para testar o caminho completo
+    src = 'demo'; const P = DEMO.P; const verts = [], idx = []; const N = 24, E = 160;
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const x = -E + (2 * E * i) / N, y = -E + (2 * E * j) / N; const ll = P.inverse([x, y]); verts.push(ll[0], ll[1], 760 + 6 * Math.sin(x / 40) + 0.05 * y); }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i; idx.push(a, a + 1, a + N + 2, a, a + N + 2, a + N + 1); }
+    raw = JSON.stringify([{ vertices: verts, indices: idx }]);
+  } else { try { raw = await call('getTerrainMeshes', [], 90000); } catch (e) { S._terrDiag = { err: 'getTerrainMeshes falhou: ' + e.message }; log('Relevo do mapa base: ' + e.message, true); S._terr = { tris: [], zRef: 0 }; return; } }
+  const { meshes, diag } = parseTerrainMeshes(raw); diag.src = src;
+  let tris = []; try { tris = terrainToWorld(meshes, diag); } catch (e) { diag.err = 'conversão: ' + e.message; }
+  diag.triangles = tris.length; diag.ms = Math.round(performance.now() - t0);
+  S._terrDiag = diag; S._terr = { tris, zRef: null, built: '' };
+  log(`Relevo do mapa base: ${meshes.length} malha(s), ${tris.length} triângulos (${diag.coord ? diag.coord.kind + (diag.coord.yUp ? ', y para cima' : '') : 'formato não reconhecido'}) em ${diag.ms} ms`);
+  if (!tris.length) toast('O relevo do mapa base não veio num formato reconhecido. Mande o Copiar diagnóstico.');
+  buildTerrItems(true);
+}
+function buildTerrItems(force) {
+  const T = S._terr; if (!T) return; const R = areaRect() || captureArea()?.R; const dz = +S.style?.terrDz || 0;
+  const key = `${dz}|${R ? [R.minx, R.miny, R.maxx, R.maxy].map((v) => v.toFixed(1)).join(',') : '-'}|${T.tris.length}`; if (!force && T.built === key) return; T.built = key;
+  if (!T.tris.length) { S.mapItems[TERR_KEY] = []; return; }
+  const M = 25; let tr = T.tris; if (R) tr = tr.filter((t) => { let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity; for (const p of t) { if (p[0] < a) a = p[0]; if (p[0] > b) b = p[0]; if (p[1] < c) c = p[1]; if (p[1] > d) d = p[1]; } return b >= R.minx - M && a <= R.maxx + M && d >= R.miny - M && c <= R.maxy + M; });
+  // cota zero: relevo no centro da área (ou do conjunto)
+  let cx, cy; if (R) { cx = (R.minx + R.maxx) / 2; cy = (R.miny + R.maxy) / 2; } else { cx = 0; cy = 0; }
+  let zRef = null; for (const t of tr) { const [A, B, C] = t; const den = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]); if (Math.abs(den) < 1e-12) continue; const l1 = ((B[1] - C[1]) * (cx - C[0]) + (C[0] - B[0]) * (cy - C[1])) / den, l2 = ((C[1] - A[1]) * (cx - C[0]) + (A[0] - C[0]) * (cy - C[1])) / den, l3 = 1 - l1 - l2; if (l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6) { zRef = l1 * A[2] + l2 * B[2] + l3 * C[2]; break; } }
+  if (zRef == null) { const zs = tr.flat().map((p) => p[2]).sort((a, b) => a - b); zRef = zs.length ? zs[zs.length >> 1] : 0; }
+  T.zRef = zRef;
+  // simplificação por agrupamento de vértices (até ~24 mil triângulos)
+  const TARGET = 24000; if (tr.length > TARGET) { const b = { minx: Infinity, miny: Infinity, maxx: -Infinity, maxy: -Infinity }; for (const t of tr) bboxOf(t, b); const cell = Math.sqrt(((b.maxx - b.minx) * (b.maxy - b.miny)) / (TARGET / 2));
+    const cl = new Map(); const keyOf = (p) => Math.floor(p[0] / cell) + ',' + Math.floor(p[1] / cell); for (const t of tr) for (const p of t) { const k = keyOf(p); const c = cl.get(k); if (c) { c[0] += p[0]; c[1] += p[1]; c[2] += p[2]; c[3]++; } else cl.set(k, [p[0], p[1], p[2], 1]); }
+    const rep = (p) => { const c = cl.get(keyOf(p)); return [c[0] / c[3], c[1] / c[3], c[2] / c[3]]; }; const out = []; const seen = new Set();
+    for (const t of tr) { const ks = t.map(keyOf); if (ks[0] === ks[1] || ks[1] === ks[2] || ks[0] === ks[2]) continue; const id = ks.slice().sort().join('|'); if (seen.has(id)) continue; seen.add(id); out.push(t.map(rep)); } tr = out; }
+  const faces = tr.map((t) => t.map((p) => [p[0], p[1], p[2] - zRef + dz]));
+  S.mapItems[TERR_KEY] = faces.length ? [{ id: 'terr-base', src: 'map', lk: 'map|' + TERR_KEY, layer: TERR_KEY, usage: 'Relevo', color: '#B7C29F', colorReal: false, kind: 'mesh', faces, shaded: true, patch: true }] : [];
+  if (S.capBox) S.capBox[TERR_KEY] = R || null;
+  const el = document.getElementById('terrInfo'); if (el) el.textContent = `Relevo do mapa base: ${faces.length} triângulos na área; cota zero = ${zRef.toFixed(1)} m (centro da área)${dz ? `, ajuste ${dz > 0 ? '+' : ''}${dz} m` : ''}.`;
+}
 const BASE_KEYS = ['Mapa base · água', 'Mapa base · vegetação', 'Mapa base · uso do solo', 'Mapa base · vias'];
 const VEG_RE = /park|grass|wood|forest|scrub|wetland|garden|meadow|cemetery|golf|national|nature|green|vegetation|tree|landcover/i;
 async function captureBaseVector(SL) {
@@ -2484,6 +2587,7 @@ async function captureBaseVector(SL) {
   delete S.mapItems[BASE_VEC];
 }
 async function captureMapLayer(n) {
+  if (n === TERR_KEY) { await captureTerrain(); return; }
   if (S.mode === 'demo') { S.mapItems[n] = n === BASE_VEC ? DEMO.buildLayer('Meio-fio') : DEMO.buildLayer(n); return; }
   const SL = await styleLayers();
   let feats;
@@ -2960,11 +3064,11 @@ function buildLayerUI() {
   const dl = drawLayers(); let h = '';
   const dnames = drawLayerNames().sort((a, b) => a.localeCompare(b, 'pt-BR'));
   h += `<div class="lyr-sec"><h3><span>Desenho do projeto</span><span>${dnames.length}</span></h3>${dnames.map((n) => { const k = 'draw|' + n; const has = !!dl[k]; return lyrRow(k, has ? dl[k].n : (S.mode === 'giraffe' && !giraffeVis(n) ? 'oculto' : '—'), !has); }).join('') || '<div class="lyr"><span class="check">Nenhum elemento desenhado</span></div>'}</div>`;
-  const names = [...new Set([...projectLayerNames(), ...Object.keys(S.mapItems)])].filter((n) => n !== BASE_VEC && !BASE_KEYS.includes(n));
+  const names = [...new Set([...projectLayerNames(), ...Object.keys(S.mapItems)])].filter((n) => n !== BASE_VEC && !BASE_KEYS.includes(n) && n !== TERR_KEY);
   const sc = scenarioIds(); const sk = Object.keys(sc).sort((a, b) => lkName('scn|' + a).localeCompare(lkName('scn|' + b), 'pt-BR'));
   if (sk.length) h += `<div class="lyr-sec"><h3><span>Scenarios</span><span>${sk.length}</span></h3>${sk.map((id) => lyrRow('scn|' + id, sc[id])).join('')}<div class="lyr"><button id="btnScnGiraffe" style="flex:1;border:0">Copiar visibilidade do Giraffe</button></div></div>`;
   h += `<div class="lyr-sec"><h3><span>Camadas do Giraffe</span><span>${names.length}</span></h3>${names.map((n) => lyrRow('map|' + n, S.mapItems[n] ? S.mapItems[n].length : '—', true)).join('') || '<div class="lyr"><span class="check">Nenhuma camada no projeto</span></div>'}</div>`;
-  h += `<div class="lyr-sec"><h3><span>Mapa base</span><span>${BASE_KEYS.length + 1}</span></h3>${BASE_KEYS.map((k) => lyrRow('map|' + k, S.mapItems[k] ? S.mapItems[k].length : '—', true)).join('')}${lyrRow('raster', S.raster ? `${S.raster.W}×${S.raster.H}` : '—', true)}</div>`;
+  h += `<div class="lyr-sec"><h3><span>Mapa base</span><span>${BASE_KEYS.length + 2}</span></h3>${BASE_KEYS.map((k) => lyrRow('map|' + k, S.mapItems[k] ? S.mapItems[k].length : '—', true)).join('')}${lyrRow('map|' + TERR_KEY, S._terr ? (S._terr.tris.length ? S._terr.tris.length + ' tri' : '0') : '—', true)}${lyrRow('raster', S.raster ? `${S.raster.W}×${S.raster.H}` : '—', true)}</div>`;
   $('#layerUI').innerHTML = h; filterLayerUI();
 }
 const inflight = new Map();
@@ -3274,6 +3378,7 @@ function syncUI() {
   { const c = v.vcut || {}; const has = !!(c.aLL && c.bLL); $('#vcOn').checked = !!c.on && has; $('#vcBox').hidden = !has; $('#vcOff').value = $('#vcOffN').value = String(+c.off || 0); $('#vcMap').checked = c.onMap !== false;
     const VC = has ? vcutPlane() : null; $('#vcInfo').textContent = !has ? 'Nenhuma linha de corte nesta vista.' : VC ? `Linha de ${VC.len.toFixed(1)} m; olhando para ${['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(((Math.atan2(VC.nx, VC.ny) / D2R + 360) % 360) / 45) % 8]}${c.off ? `, deslocada ${(+c.off).toFixed(1)} m` : ''}.` : 'Corte desligado.';
     const tc = st.tcut || {}; $('#tcOn').checked = tc.on !== false; $('#tcColor').value = tc.color || '#C8B89A'; $('#tcHatch').value = tc.hatch || 'dots'; $('#tcHatchC').value = tc.hatchColor || '#7A6247'; $('#tcSpacing').value = $('#tcSpacingN').value = String(tc.spacing ?? 6); $('#tcDepth').value = $('#tcDepthN').value = String(tc.depth ?? 3); $('#tcLineW').value = String(tc.lineW ?? 1.4); $('#tcLine').value = tc.line || '#3E2F1E'; }
+  $('#terrDz').value = $('#terrDzN').value = String(+(st.terrDz || 0));
   $('#cutOn').checked = !!v.cutOn; $('#fCutH').hidden = !v.cutOn;
   const ct = st.cut || {}; $('#cutMode').value = ct.mode || 'element'; $('#cutColor').value = ct.color || '#1B1B1B'; $('#cutHatch').value = ct.hatch || 'none'; $('#cutHatchC').value = ct.hatchColor || '#1B1B1B'; $('#cutLineW').value = ct.lineW ?? ''; $('#cutLineC').value = ct.lineC || st.northC1 || '#1B1B1B';
   const al = st.areaLine || {}; $('#cutAll').checked = S.area.cutAll !== false; $('#areaOnMap').checked = S.area.onMap !== false; $('#areaLineOn').checked = !!al.on; $('#fAreaLine').hidden = !al.on; $('#areaLineC').value = al.color || '#1B1B1B'; $('#areaLineW').value = al.w ?? 1.2; $('#areaLineD').value = al.dash || 'dash';
@@ -3357,6 +3462,8 @@ function wireUI() {
   });
 
   // crop
+  bindRange('terrDz', () => +(S.style.terrDz || 0), (v) => { S.style.terrDz = v; }, (fast) => { if (!fast) { buildTerrItems(true); persist(); } scheduleRender(fast); });
+  $('#btnTerrReload').onclick = () => { S.vis['map|' + TERR_KEY] = true; captureLk('map|' + TERR_KEY); };
   { const tcS = () => (S.style.tcut = S.style.tcut || { on: true, color: '#C8B89A', hatch: 'dots', hatchColor: '#7A6247', spacing: 6, depth: 3, line: '#3E2F1E', lineW: 1.4 });
     $('#vcOn').onchange = (e) => { const c = vcS(); if (e.target.checked && !(c.aLL && c.bLL)) { e.target.checked = false; toast('Desenhe a linha de corte no mapa ou use "Linha pela vista atual".'); return; } c.on = e.target.checked; syncUI(); render(); persist(); };
     $('#btnVcDraw').onclick = drawVcut; $('#btnVcView').onclick = vcutFromView; $('#btnVcLook').onclick = vcutLook;
@@ -3523,7 +3630,7 @@ function wireUI() {
   $('#fileStyle').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { loadSnapshot(JSON.parse(await f.text())); renderVersions(); syncUI(); buildLayerUI(); buildStyleUI(); render(); persist(); toast('Configuração importada.'); } catch (err) { toast('Arquivo inválido.'); } e.target.value = ''; };
   $('#btnProbeGltf').onclick = probeGltf;
   $('#btnCopyDiag').onclick = async () => {
-    const d = { app: 'KV Axonometria', version: VERSION, mode: S.mode, inFrame: window.parent !== window, msgs: MSG, stateKeys: S.gs ? Object.keys(S.gs.attr || {}) : null, items: S.items.length, map: Object.fromEntries(Object.entries(S.mapItems).map(([k, v]) => [k, v.length])), ctx: S.ctxItems.length, raster: S.raster ? { W: S.raster.W, H: S.raster.H, bounds: S.raster.bounds } : null, versions: S.versions.map((v) => v.name), view: S.view, vis: S.vis, area: S.area, lineColors: (() => { const o = {}; for (const it of allItems()) { if (it.kind !== 'line' || it.alt || !it.lk.startsWith('draw|')) continue; const a = (o[lkName(it.lk)] = o[lkName(it.lk)] || { n: 0, semCor: 0, cores: {}, exemplos: [] }); a.n++; if (it.colorReal === false) a.semCor++; else a.cores[it.color] = (a.cores[it.color] || 0) + 1; if (a.exemplos.length < 3 && it.cprops) a.exemplos.push({ id: it.id, props: it.cprops }); } return o; })(), shadow: { on: S.style.sh.on, bldg: S.style.sh.bldg, noCast: S.style.sh.noCast, pcLoaded: !!PC(), sun: (() => { try { return sunPos(); } catch (e) { return String(e); } })(), running: !!SHJ.key, queue: SHJ.jobs.length, cached: SHC.size, starts: SHJ.starts, progress: SHJ.prog, last: SHJ.last, drawnFaces: SHJ.drawn, status: SHJ.why, kinds: allItems().reduce((m, i) => ((m[i.kind] = (m[i.kind] || 0) + 1), m), {}) }, log: S.log.slice(-120) };
+    const d = { app: 'KV Axonometria', version: VERSION, mode: S.mode, inFrame: window.parent !== window, msgs: MSG, stateKeys: S.gs ? Object.keys(S.gs.attr || {}) : null, items: S.items.length, map: Object.fromEntries(Object.entries(S.mapItems).map(([k, v]) => [k, v.length])), ctx: S.ctxItems.length, raster: S.raster ? { W: S.raster.W, H: S.raster.H, bounds: S.raster.bounds } : null, versions: S.versions.map((v) => v.name), view: S.view, vis: S.vis, area: S.area, terrain: { diag: S._terrDiag || null, zRef: S._terr?.zRef ?? null, dz: S.style.terrDz || 0, baseElevation: (() => { const fs = S.gs?.get('rawSections')?.features || []; let n = 0, nz = 0, a = Infinity, b = -Infinity; for (const f of fs) { const v = f.properties?._baseElevation; if (v == null) continue; n++; if (+v) nz++; a = Math.min(a, +v); b = Math.max(b, +v); } return { n, naoZero: nz, min: isFinite(a) ? a : null, max: isFinite(b) ? b : null }; })() }, lineColors: (() => { const o = {}; for (const it of allItems()) { if (it.kind !== 'line' || it.alt || !it.lk.startsWith('draw|')) continue; const a = (o[lkName(it.lk)] = o[lkName(it.lk)] || { n: 0, semCor: 0, cores: {}, exemplos: [] }); a.n++; if (it.colorReal === false) a.semCor++; else a.cores[it.color] = (a.cores[it.color] || 0) + 1; if (a.exemplos.length < 3 && it.cprops) a.exemplos.push({ id: it.id, props: it.cprops }); } return o; })(), shadow: { on: S.style.sh.on, bldg: S.style.sh.bldg, noCast: S.style.sh.noCast, pcLoaded: !!PC(), sun: (() => { try { return sunPos(); } catch (e) { return String(e); } })(), running: !!SHJ.key, queue: SHJ.jobs.length, cached: SHC.size, starts: SHJ.starts, progress: SHJ.prog, last: SHJ.last, drawnFaces: SHJ.drawn, status: SHJ.why, kinds: allItems().reduce((m, i) => ((m[i.kind] = (m[i.kind] || 0) + 1), m), {}) }, log: S.log.slice(-120) };
     try { await navigator.clipboard.writeText(JSON.stringify(d, null, 2)); toast('Diagnóstico copiado.'); } catch (err) { download('KV_axonometria_diagnostico.json', new Blob([JSON.stringify(d, null, 2)])); }
   };
 }
