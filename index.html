@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V57</title>
+<title>KV Axonometria — Beta V58</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -443,14 +443,16 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V57 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V58 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V57 */
+/* KV Axonometria — Beta V58 */
+/* V58: sem fonte de elevação no mapa do Giraffe → Mapbox Terrain-DEM (com a chave do estilo) ou tiles abertos Terrarium (AWS).
+   V57 (anterior): */
 /* V57: relevo do mapa base também pelas imagens de elevação (raster-dem) do estilo do mapa do Giraffe quando getTerrainMeshes vem vazio.
    V56 (anterior): */
 /* V56: relevo 3D do mapa base do Giraffe (getTerrainMeshes) como layer 'Mapa base · relevo 3D': leitura tolerante a formatos,
@@ -571,7 +573,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V57';
+const VERSION = 'V58';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -2525,9 +2527,18 @@ async function demTerrain(diag) {
   let st; try { st = await call('getMapStyle', [], 20000); } catch (e) { dd.err = 'getMapStyle: ' + e.message; return out; }
   const srcs = st?.sources || {}; dd.sources = Object.entries(srcs).map(([k, v]) => `${k}:${v?.type}`).slice(0, 40); dd.terrain = st?.terrain || null;
   const ent = (st?.terrain?.source && srcs[st.terrain.source]?.type === 'raster-dem') ? [st.terrain.source, srcs[st.terrain.source]] : Object.entries(srcs).find(([, v]) => v?.type === 'raster-dem');
-  if (!ent) { dd.err = 'o estilo do mapa não tem fonte raster-dem'; return out; }
-  const [sid, sv] = ent; dd.source = sid; const enc = sv.encoding || 'mapbox'; dd.encoding = enc;
   const blob = JSON.stringify(st); const tok = (blob.match(/access_token=([A-Za-z0-9._-]+)/) || [])[1] || (blob.match(/"(pk\.[A-Za-z0-9._-]{20,})"/) || [])[1] || '';
+  const cands = [];
+  if (ent) cands.push({ sid: ent[0], sv: ent[1] });
+  if (tok) cands.push({ sid: 'Mapbox Terrain-DEM', sv: { tiles: ['https://api.mapbox.com/v4/mapbox.mapbox-terrain-dem-v1/{z}/{x}/{y}.pngraw?access_token=' + tok], encoding: 'mapbox', maxzoom: 15 } });
+  cands.push({ sid: 'Terrarium (AWS, aberto)', sv: { tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', maxzoom: 15 } });
+  if (!ent) dd.semFonteNoMapa = true; dd.token = !!tok; dd.tentativas = [];
+  for (const c of cands) { const r = await demFrom(c.sid, c.sv, tok, dd); dd.tentativas.push({ fonte: c.sid, ok: r.length > 0, err: r.length ? undefined : dd.err }); if (r.length) { dd.err = undefined; return r; } }
+  return out;
+}
+async function demFrom(sid, sv, tok, dd) {
+  const out = []; dd.err = undefined;
+  dd.source = sid; const enc = sv.encoding || 'mapbox'; dd.encoding = enc;
   let tiles = sv.tiles; let maxz = sv.maxzoom ?? 15;
   if (!tiles && sv.url) { try { let u = sv.url; if (u.startsWith('mapbox://')) u = `https://api.mapbox.com/v4/${u.slice(9)}.json?secure&access_token=${tok}`; const tj = await (await fetch(u)).json(); tiles = tj.tiles; if (tj.maxzoom != null) maxz = tj.maxzoom; } catch (e) { dd.err = 'TileJSON: ' + e.message; return out; } }
   if (!tiles || !tiles.length) { dd.err = 'fonte raster-dem sem endereço de tiles'; return out; }
