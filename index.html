@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V54</title>
+<title>KV Axonometria — Beta V55</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -438,14 +438,16 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V54 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V55 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V54 */
+/* KV Axonometria — Beta V55 */
+/* V55: solo cortado da área do modelo segue o relevo (perfil dos elementos com patch em cada lado da área).
+   V54 (anterior): */
 /* V54: corte vertical (elevação/corte) por uma linha desenhada no mapa, com sentido de vista; terreno/relevo cortado com
    preenchimento, hachura, profundidade e linha de perfil próprios; faces cortadas dos volumes com o estilo da Superfície de corte.
    V53 (anterior): */
@@ -559,7 +561,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V54';
+const VERSION = 'V55';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1755,10 +1757,38 @@ function render(fast = false) {
   const addFace = (rings3, op, extra, mesh) => { const f = { rings3, op, extra, mesh }; faces.push(f); return f; };
 
   if (st.soil?.on && R && !V.plan) { // corte do solo: laterais do bloco de terreno sob a área do modelo
-    const d = Math.max(0.5, +st.soil.depth || 6), c4 = VC ? RRing : areaRing(R); const sc0 = st.soil.color || '#C8B89A';
+    const d = Math.max(0.5, +st.soil.depth || 6), c4 = VC ? RRing : areaRing(R); const sc0 = st.soil.color || '#C8B89A'; const sl = st.soil.line || '#5D4A33';
+    // V55: perfil do relevo em cada lado da área (malhas com patch); trechos sem relevo ficam no plano z = 0
+    const terr = items.filter((i) => i.kind === 'mesh' && i.patch && !i.glb);
+    const sides = []; let zmin = 0, anyRelief = false;
     for (let i = 0; i < c4.length; i++) { const a = c4[i], b = c4[(i + 1) % c4.length]; const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1; const nx = dy / len, ny = -dx / len;
-      if (nx * V.fx + ny * V.fy > -1e-4) continue; if (VC && Math.abs(VC.nx * a[0] + VC.ny * a[1] - VC.d) < 1e-3 && Math.abs(VC.nx * b[0] + VC.ny * b[1] - VC.d) < 1e-3) continue; const lam = (nx * Lx + ny * Ly) / Ll; const tone = st.shade * (1 - (lam + 1) / 2) * 1.25;
-      ground.push({ t: 'poly', g: 'Corte do solo', rings: [[V.P(a[0], a[1], 0), V.P(b[0], b[1], 0), V.P(b[0], b[1], -d), V.P(a[0], a[1], -d)]], fill: mix(sc0, '#000000', Math.min(0.6, Math.max(0, tone))), fop: 1, stroke: st.soil.line || '#5D4A33', sw: 0.8, dash: 'solid' }); }
+      if (nx * V.fx + ny * V.fy > -1e-4) continue; if (VC && Math.abs(VC.nx * a[0] + VC.ny * a[1] - VC.d) < 1e-3 && Math.abs(VC.nx * b[0] + VC.ny * b[1] - VC.d) < 1e-3) continue;
+      const tx = dx / len, ty = dy / len; const sdv = (p) => nx * (p[0] - a[0]) + ny * (p[1] - a[1]); const uu = (p) => (p[0] - a[0]) * tx + (p[1] - a[1]) * ty;
+      const segs = []; const EPS = 0.02;
+      for (const m of terr) { const bb = m._sbb || (m._sbb = (() => { const q = { minx: Infinity, miny: Infinity, maxx: -Infinity, maxy: -Infinity }; for (const f of m.faces) bboxOf(f, q); return q; })());
+        if (bb.maxx < Math.min(a[0], b[0]) - 1 || bb.minx > Math.max(a[0], b[0]) + 1 || bb.maxy < Math.min(a[1], b[1]) - 1 || bb.miny > Math.max(a[1], b[1]) + 1) continue;
+        for (const f of m.faces) { const pts = [];
+          for (let k = 0; k < f.length; k++) { const P = f[k], Q = f[(k + 1) % f.length]; const sp = sdv(P), sq = sdv(Q);
+            if (Math.abs(sp) <= EPS) pts.push(P); if ((sp > EPS && sq < -EPS) || (sp < -EPS && sq > EPS)) { const t = sp / (sp - sq); pts.push(P.map((v, kk) => v + t * (Q[kk] - v))); } }
+          if (pts.length < 2) continue; pts.sort((p, q) => uu(p) - uu(q)); let P = pts[0], Q = pts[pts.length - 1]; let u0 = uu(P), u1 = uu(Q); if (u1 - u0 < 1e-3 || u1 <= 0 || u0 >= len) continue;
+          const zAt = (u) => P[2] + (Q[2] - P[2]) * (u - u0) / (u1 - u0); const c0 = Math.max(0, u0), c1 = Math.min(len, u1); segs.push([c0, zAt(c0), c1, zAt(c1)]); } }
+      // lacunas sem relevo: plano z = 0
+      segs.sort((p, q) => p[0] - q[0]); const full = []; let cur = 0;
+      for (const sg of segs) { if (sg[0] > cur + 1e-3) full.push([cur, 0, sg[0], 0]); full.push(sg); cur = Math.max(cur, sg[2]); }
+      if (cur < len - 1e-3) full.push([cur, 0, len, 0]);
+      if (segs.length) anyRelief = true; for (const sg of full) zmin = Math.min(zmin, sg[1], sg[3]);
+      const lam = (nx * Lx + ny * Ly) / Ll; const tone = st.shade * (1 - (lam + 1) / 2) * 1.25;
+      sides.push({ a, b, tx, ty, len, full, fill: mix(sc0, '#000000', Math.min(0.6, Math.max(0, tone))) }); }
+    if (!anyRelief) { // terreno plano: como antes (desenhado sob o modelo)
+      for (const sd of sides) { const { a, b } = sd; ground.push({ t: 'poly', g: 'Corte do solo', rings: [[V.P(a[0], a[1], 0), V.P(b[0], b[1], 0), V.P(b[0], b[1], -d), V.P(a[0], a[1], -d)]], fill: sd.fill, fop: 1, stroke: sl, sw: 0.8, dash: 'solid' }); }
+    } else { // com relevo: faces com profundidade (encobrem e são encobertas corretamente) + linhas de perfil/base
+      const zb = zmin - d; const off = 0.02;
+      for (const sd of sides) { const { a, tx, ty } = sd; const nx = ty, ny = -tx; const at = (u, z, o = 0) => [a[0] + tx * u + nx * o, a[1] + ty * u + ny * o, z];
+        for (const [u0, z0, u1, z1] of sd.full) { const q = [P3(...at(u0, z0, -off)), P3(...at(u1, z1, -off)), P3(...at(u1, zb, -off)), P3(...at(u0, zb, -off))]; const f = addFace([q], { t: 'poly', g: 'Corte do solo', rings: [q], fill: sd.fill, fop: 1, stroke: sd.fill, sw: 0.4, dash: 'solid' }, null); f.opaque = true;
+          const p0 = at(u0, z0, 0.06), p1 = at(u1, z1, 0.06); lineOps.push({ t: 'line', g: 'Corte do solo', pts: [V.P(...p0), V.P(...p1)], w3: [p0, p1], stroke: sl, sw: 0.8, dash: 'solid' }); }
+        const e0 = sd.full[0], e1 = sd.full[sd.full.length - 1]; const b0 = at(0, zb, 0.06), b1 = at(sd.len, zb, 0.06);
+        for (const l of [[b0, b1], [at(0, e0[1], 0.06), b0], [at(sd.len, e1[3], 0.06), b1]]) lineOps.push({ t: 'line', g: 'Corte do solo', pts: l.map((p) => V.P(...p)), w3: l, stroke: sl, sw: 0.8, dash: 'solid' }); }
+    }
   }
   if (st.ground && R && RRing.length >= 3) ground.push({ t: 'poly', g: 'Terreno', rings: [prj(RRing, 0)], fill: st.groundFill, fop: 1, stroke: 'none', sw: 0 });
   if (S.raster && isVis('raster')) { const m = rasterMatrix(V, 0); if (m) ground.push({ t: 'img', g: 'Imagem do mapa', m, op: st.rasterOp, clip: RRing ? [prj(RRing, 0)] : null }); }
