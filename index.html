@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V56</title>
+<title>KV Axonometria — Beta V57</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -443,14 +443,16 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V56 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V57 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V56 */
+/* KV Axonometria — Beta V57 */
+/* V57: relevo do mapa base também pelas imagens de elevação (raster-dem) do estilo do mapa do Giraffe quando getTerrainMeshes vem vazio.
+   V56 (anterior): */
 /* V56: relevo 3D do mapa base do Giraffe (getTerrainMeshes) como layer 'Mapa base · relevo 3D': leitura tolerante a formatos,
    recorte na área, simplificação, cota zero no centro da área + ajuste vertical; diagnóstico completo do retorno.
    V55 (anterior): */
@@ -569,7 +571,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V56';
+const VERSION = 'V57';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -2517,6 +2519,42 @@ function terrainToWorld(meshes, diag) {
     for (let t = 0; t + 2 < idx.length; t += 3) { const a = W[idx[t]], b = W[idx[t + 1]], c = W[idx[t + 2]]; if (a && b && c && isFinite(a[2] + b[2] + c[2])) tris.push([a, b, c]); } });
   return tris;
 }
+// relevo pelas imagens de elevação do mapa (fonte raster-dem do estilo do Giraffe/Mapbox): amostra uma grade na área do modelo
+async function demTerrain(diag) {
+  const out = []; const dd = (diag.dem = {});
+  let st; try { st = await call('getMapStyle', [], 20000); } catch (e) { dd.err = 'getMapStyle: ' + e.message; return out; }
+  const srcs = st?.sources || {}; dd.sources = Object.entries(srcs).map(([k, v]) => `${k}:${v?.type}`).slice(0, 40); dd.terrain = st?.terrain || null;
+  const ent = (st?.terrain?.source && srcs[st.terrain.source]?.type === 'raster-dem') ? [st.terrain.source, srcs[st.terrain.source]] : Object.entries(srcs).find(([, v]) => v?.type === 'raster-dem');
+  if (!ent) { dd.err = 'o estilo do mapa não tem fonte raster-dem'; return out; }
+  const [sid, sv] = ent; dd.source = sid; const enc = sv.encoding || 'mapbox'; dd.encoding = enc;
+  const blob = JSON.stringify(st); const tok = (blob.match(/access_token=([A-Za-z0-9._-]+)/) || [])[1] || (blob.match(/"(pk\.[A-Za-z0-9._-]{20,})"/) || [])[1] || '';
+  let tiles = sv.tiles; let maxz = sv.maxzoom ?? 15;
+  if (!tiles && sv.url) { try { let u = sv.url; if (u.startsWith('mapbox://')) u = `https://api.mapbox.com/v4/${u.slice(9)}.json?secure&access_token=${tok}`; const tj = await (await fetch(u)).json(); tiles = tj.tiles; if (tj.maxzoom != null) maxz = tj.maxzoom; } catch (e) { dd.err = 'TileJSON: ' + e.message; return out; } }
+  if (!tiles || !tiles.length) { dd.err = 'fonte raster-dem sem endereço de tiles'; return out; }
+  let tpl = tiles[0]; if (tpl.startsWith('mapbox://')) tpl = tpl.replace('mapbox://', 'https://api.mapbox.com/v4/'); if (tok && !/access_token=/.test(tpl)) tpl += (tpl.includes('?') ? '&' : '?') + 'access_token=' + tok;
+  dd.tiles = tpl.replace(/access_token=[^&]+/, 'access_token=…'); dd.token = !!tok;
+  const A = captureArea(); if (!A) { dd.err = 'sem área do modelo'; return out; } const P = S.projector; const M = 30;
+  const sw = P.inverse([A.R.minx - M, A.R.miny - M]), ne = P.inverse([A.R.maxx + M, A.R.maxy + M]);
+  const z = Math.max(0, Math.min(15, maxz)); const n = 2 ** z; dd.zoom = z;
+  const tx = (lng) => ((lng + 180) / 360) * n; const ty = (lat) => { const r = (lat * Math.PI) / 180; return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n; };
+  const x0 = Math.floor(tx(sw[0])), x1 = Math.floor(tx(ne[0])), y0 = Math.floor(ty(ne[1])), y1 = Math.floor(ty(sw[1]));
+  if ((x1 - x0 + 1) * (y1 - y0 + 1) > 36) { dd.err = 'área grande demais para os tiles de elevação'; return out; }
+  const cache = new Map(); let fails = 0;
+  for (let X = x0; X <= x1; X++) for (let Y = y0; Y <= y1; Y++) {
+    const url = tpl.replace('{z}', z).replace('{x}', X).replace('{y}', Y);
+    try { const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); const bmp = await createImageBitmap(await r.blob()); const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0); cache.set(X + ',' + Y, { w: bmp.width, h: bmp.height, d: cx.getImageData(0, 0, bmp.width, bmp.height).data }); }
+    catch (e) { fails++; dd.tileErr = e.message; } }
+  dd.tilesOk = cache.size; dd.tilesFail = fails; if (!cache.size) { if (!dd.err) dd.err = 'nenhum tile de elevação baixado'; return out; }
+  const elev = (lng, lat) => { const fx = tx(lng), fy = ty(lat); const X = Math.floor(fx), Y = Math.floor(fy); const t = cache.get(X + ',' + Y); if (!t) return null;
+    const px = Math.min(t.w - 1, Math.max(0, (fx - X) * t.w - 0.5)), py = Math.min(t.h - 1, Math.max(0, (fy - Y) * t.h - 0.5)); const i0 = Math.floor(px), j0 = Math.floor(py), i1 = Math.min(t.w - 1, i0 + 1), j1 = Math.min(t.h - 1, j0 + 1); const fu = px - i0, fv = py - j0;
+    const h = (i, j) => { const k = (j * t.w + i) * 4; const R = t.d[k], G = t.d[k + 1], B = t.d[k + 2]; return enc === 'terrarium' ? R * 256 + G + B / 256 - 32768 : -10000 + (R * 65536 + G * 256 + B) * 0.1; };
+    return (h(i0, j0) * (1 - fu) + h(i1, j0) * fu) * (1 - fv) + (h(i0, j1) * (1 - fu) + h(i1, j1) * fu) * fv; };
+  const W = A.R.maxx - A.R.minx + 2 * M, H = A.R.maxy - A.R.miny + 2 * M; const step = Math.max(2, Math.sqrt((W * H) / 9000)); const NX = Math.max(2, Math.ceil(W / step)), NY = Math.max(2, Math.ceil(H / step)); dd.grid = `${NX}x${NY} (${step.toFixed(1)} m)`;
+  const G = []; for (let j = 0; j <= NY; j++) { const row = []; for (let i = 0; i <= NX; i++) { const x = A.R.minx - M + (W * i) / NX, y = A.R.miny - M + (H * j) / NY; const ll = P.inverse([x, y]); const e = elev(ll[0], ll[1]); row.push(e == null || !isFinite(e) ? null : [x, y, e]); } G.push(row); }
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const a = G[j][i], b = G[j][i + 1], c = G[j + 1][i + 1], d = G[j + 1][i]; if (a && b && c) out.push([a, b, c]); if (a && c && d) out.push([a, c, d]); }
+  let zl = Infinity, zh = -Infinity; for (const t of out) for (const p of t) { zl = Math.min(zl, p[2]); zh = Math.max(zh, p[2]); } dd.zRange = out.length ? [+zl.toFixed(1), +zh.toFixed(1)] : null;
+  return out;
+}
 async function captureTerrain() {
   const t0 = performance.now(); let raw, src = 'giraffe';
   if (S.mode === 'demo') { // relevo sintético em lng/lat com cota absoluta, para testar o caminho completo
@@ -2527,10 +2565,11 @@ async function captureTerrain() {
   } else { try { raw = await call('getTerrainMeshes', [], 90000); } catch (e) { S._terrDiag = { err: 'getTerrainMeshes falhou: ' + e.message }; log('Relevo do mapa base: ' + e.message, true); S._terr = { tris: [], zRef: 0 }; return; } }
   const { meshes, diag } = parseTerrainMeshes(raw); diag.src = src;
   let tris = []; try { tris = terrainToWorld(meshes, diag); } catch (e) { diag.err = 'conversão: ' + e.message; }
-  diag.triangles = tris.length; diag.ms = Math.round(performance.now() - t0);
+  if (!tris.length && S.mode === 'giraffe') { try { tris = await demTerrain(diag); if (tris.length) diag.via = 'raster-dem'; } catch (e) { diag.dem = { ...(diag.dem || {}), err: e.message }; } }
+  diag.triangles = tris.length; diag.ms = Math.round(performance.now() - t0); // inclui a leitura das imagens de elevação
   S._terrDiag = diag; S._terr = { tris, zRef: null, built: '' };
-  log(`Relevo do mapa base: ${meshes.length} malha(s), ${tris.length} triângulos (${diag.coord ? diag.coord.kind + (diag.coord.yUp ? ', y para cima' : '') : 'formato não reconhecido'}) em ${diag.ms} ms`);
-  if (!tris.length) toast('O relevo do mapa base não veio num formato reconhecido. Mande o Copiar diagnóstico.');
+  log(diag.via === 'raster-dem' ? `Relevo do mapa base: imagens de elevação (${diag.dem.source}, zoom ${diag.dem.zoom}, ${diag.dem.tilesOk} tile(s)) → ${tris.length} triângulos, cotas ${diag.dem.zRange?.join('–')} m, em ${diag.ms} ms` : `Relevo do mapa base: ${meshes.length} malha(s), ${tris.length} triângulos (${diag.coord ? diag.coord.kind + (diag.coord.yUp ? ', y para cima' : '') : 'sem malhas do Giraffe'})${diag.dem?.err ? ' · elevação do mapa: ' + diag.dem.err : ''} em ${diag.ms} ms`);
+  if (!tris.length) toast('Não consegui ler o relevo do mapa base' + (diag.dem?.err ? ': ' + diag.dem.err : '') + '. Mande o Copiar diagnóstico.');
   buildTerrItems(true);
 }
 function buildTerrItems(force) {
