@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V58</title>
+<title>KV Axonometria — Beta V61</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -281,14 +281,15 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <p class="hint">O corte vale para esta versão da vista. A aparência da superfície cortada fica em Estilo › Superfície de corte.</p>
     <h2>Corte vertical (elevação / corte)</h2>
     <label class="check"><input type="checkbox" id="vcOn">Cortar o modelo num plano vertical (remove o que está entre o observador e a linha)</label>
-    <div class="row"><button id="btnVcDraw">Desenhar linha no mapa</button><button id="btnVcView">Linha pela vista atual</button></div>
+    <div class="row"><button id="btnVcDraw">Desenhar linha no mapa</button><button id="btnVcPick">Usar linha do Giraffe</button></div>
+    <div class="row"><button id="btnVcView">Linha pela vista atual</button></div>
     <div id="vcBox">
       <div class="row"><button id="btnVcFlip">Inverter sentido</button><button id="btnVcLook">Olhar para o corte</button></div>
       <div class="field"><label for="vcOff">Deslocar plano (m)</label><div class="ctl"><input type="range" id="vcOff" min="-100" max="100" step="0.5"><input type="number" id="vcOffN" min="-2000" max="2000" step="0.5" aria-label="Deslocamento do plano de corte em metros"></div></div>
       <label class="check"><input type="checkbox" id="vcMap">Mostrar a linha de corte no mapa do Giraffe</label>
       <p class="hint" id="vcInfo" aria-live="polite"></p>
     </div>
-    <p class="hint">A linha define o plano; as setas no mapa indicam para onde se olha. "Olhar para o corte" muda a projeção para Elevação de frente para o plano. O terreno cortado e as faces cortadas seguem Estilo › Terreno cortado e Superfície de corte.</p>
+    <p class="hint">“Usar linha do Giraffe”: desenhe uma linha com a ferramenta de linha do próprio Giraffe (com prévia), selecione-a e clique no botão — ou clique no botão e escolha a linha no mapa. A linha define o plano; as setas no mapa indicam para onde se olha. "Olhar para o corte" muda a projeção para Elevação de frente para o plano. O terreno cortado e as faces cortadas seguem Estilo › Terreno cortado e Superfície de corte.</p>
     <h2>Recorte da imagem</h2>
     <label class="check"><input type="checkbox" id="cropOn">Usar recorte na vista e na exportação</label>
     <div class="field"><label for="cropRatio">Proporção</label><div class="ctl">
@@ -357,6 +358,7 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="field"><label for="contourW">Perfil padrão</label><div class="ctl"><input type="range" id="contourW" min="0" max="6" step="0.1"><input type="number" id="contourWN" min="0" max="12" step="0.1" aria-label="Espessura do perfil"></div></div>
     <label class="check"><input type="checkbox" id="perfilGroup" checked>Perfil só no contorno do conjunto (varandas e volumes encostados não recebem perfil)</label>
     <label class="check"><input type="checkbox" id="mergeCoplanar" checked>Sem linhas de junção entre faces no mesmo plano e da mesma cor</label>
+    <label class="check"><input type="checkbox" id="stackJoin" checked>Mostrar a divisão entre volumes alinhados no mesmo plano (como linha de pavimento)</label>
     <p class="hint">No conjunto, o perfil usa espessura, cor e traço do layer de maior volume.</p>
     <div class="field"><label for="shade">Sombreamento</label><div class="ctl"><input type="range" id="shade" min="0" max="0.8" step="0.02"><input type="number" id="shadeN" min="0" max="0.8" step="0.02" aria-label="Intensidade do sombreamento das fachadas"></div></div>
 
@@ -367,6 +369,7 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="field"><label for="cutLineW">Linha de corte</label><div class="ctl"><input type="number" id="cutLineW" min="0" max="12" step="0.1" placeholder="= perfil" aria-label="Espessura da linha de corte"><input type="color" id="cutLineC" aria-label="Cor da linha de corte"></div></div>
     <p class="hint">Vale para o Corte horizontal e o Corte vertical (aba Vista).</p>
     <h2>Terreno cortado</h2>
+    <div class="field"><label for="tcPreset">Aparência</label><div class="ctl"><select id="tcPreset"><option value="">Personalizada</option><option value="terra">Terra com pontilhado</option><option value="cinza">Cinza claro liso</option><option value="branco">Branco com hachura diagonal</option><option value="preto">Preto sólido</option><option value="concreto">Cinza com hachura cruzada</option></select></div></div>
     <label class="check"><input type="checkbox" id="tcOn">Mostrar o terreno/relevo cortado no corte vertical</label>
     <div class="field"><label for="tcColor">Preenchimento</label><div class="ctl"><input type="color" id="tcColor" aria-label="Cor do terreno cortado"><select id="tcHatch" aria-label="Hachura do terreno cortado"><option value="none">Sem hachura</option><option value="diag">Diagonal</option><option value="cross">Cruzada</option><option value="dots">Pontilhada (terra)</option></select><input type="color" id="tcHatchC" aria-label="Cor da hachura do terreno"></div></div>
     <div class="field"><label for="tcSpacing">Espaçamento</label><div class="ctl"><input type="range" id="tcSpacing" min="2" max="30" step="0.5"><input type="number" id="tcSpacingN" min="2" max="80" step="0.5" aria-label="Espaçamento da hachura do terreno"></div></div>
@@ -443,14 +446,22 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V58 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V61 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V58 */
+/* KV Axonometria — Beta V61 */
+/* V61: corte vertical — prévia no mapa ao desenhar, usar linha já desenhada/selecionada no Giraffe, aviso quando a linha não atravessa
+   a área do modelo, registro dos pontos clicados; Terreno cortado com predefinições de aparência.
+   V60 (anterior): */
+/* V60: divisão entre volumes diferentes alinhados no mesmo plano (ex.: torre sobre embasamento) desenhada como linha de pavimento.
+   V59 (anterior): */
+/* V59: publicação desenha as outras vistas fora da tela (não 'abre' cada vista); assinatura dos dados não muda com o relevo recortado
+   por vista; vista com sombra ainda em cálculo não é refeita a cada publicação; registro de quais vistas mudaram e por quê.
+   V58 (anterior): */
 /* V58: sem fonte de elevação no mapa do Giraffe → Mapbox Terrain-DEM (com a chave do estilo) ou tiles abertos Terrarium (AWS).
    V57 (anterior): */
 /* V57: relevo do mapa base também pelas imagens de elevação (raster-dem) do estilo do mapa do Giraffe quando getTerrainMeshes vem vazio.
@@ -573,7 +584,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V58';
+const VERSION = 'V61';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1447,19 +1458,50 @@ function followVcutFeature(list) { // linha movida no Giraffe → atualiza o cor
       if (!same) { c.aLL = a; c.bLL = b; c.off = 0; touched = true; } } }
   if (touched) { log('Linha de corte editada no Giraffe: corte atualizado'); setTimeout(() => { syncUI(); render(); persist(); }, 0); }
 }
+const VC_PREVIEW = 'KV Axonometria · corte (prévia)';
+async function vcPreview(pts) { // prévia temporária no mapa do Giraffe (só nesta sessão)
+  if (S.mode !== 'giraffe') return; const feats = [];
+  if (pts && pts.length === 1) feats.push({ type: 'Feature', properties: { color: '#D83918', stroke: '#D83918' }, geometry: { type: 'Point', coordinates: pts[0] } });
+  if (pts && pts.length >= 2) feats.push({ type: 'Feature', properties: { color: '#D83918', stroke: '#D83918', strokeWidth: 3 }, geometry: { type: 'LineString', coordinates: pts } });
+  try { await call('updateTempLayerGeoJSON', [VC_PREVIEW, { type: 'FeatureCollection', features: feats }], 8000); } catch (e) { log('Prévia da linha de corte indisponível: ' + e.message, true); }
+}
+function vcCheck(c) { // a linha atravessa a área do modelo?
+  const P = S.projector, R = areaRect(); if (!P || !c.aLL || !c.bLL) return null; const A = P.forward(c.aLL), B = P.forward(c.bLL); const len = Math.hypot(B[0] - A[0], B[1] - A[1]);
+  if (!R) return { len, crosses: null }; const rg = areaRing(R); const dx = (B[0] - A[0]) / len, dy = (B[1] - A[1]) / len; let mn = Infinity, mx = -Infinity;
+  for (const p of rg) { const v = -dy * (p[0] - A[0]) + dx * (p[1] - A[1]); mn = Math.min(mn, v); mx = Math.max(mx, v); }
+  const off = +c.off || 0; const sgn = c.flip ? -1 : 1; const lo = mn - sgn * off, hi = mx - sgn * off; // deslocamento move o plano ao longo da normal
+  const cx = (R.minx + R.maxx) / 2, cy = (R.miny + R.maxy) / 2; const dist = Math.abs(-dy * (cx - A[0]) + dx * (cy - A[1]) - sgn * off);
+  return { len, crosses: lo < 0 && hi > 0, dist };
+}
+function vcAfterSet(c, how) {
+  const k = vcCheck(c); log(`Linha de corte (${how}): ${c.aLL.map((v) => v.toFixed(6)).join(', ')} → ${c.bLL.map((v) => v.toFixed(6)).join(', ')}${k ? ` · ${k.len.toFixed(1)} m` : ''}${k && k.crosses === false ? ` · fora da área (a ${k.dist.toFixed(0)} m do centro)` : ''}`);
+  if (k && k.crosses === false) toast(`A linha de corte não atravessa a área do modelo (passa a ${k.dist.toFixed(0)} m do centro): o terreno cortado não aparece.`);
+  else if (k) toast(`Linha de corte definida: ${k.len.toFixed(1)} m.`);
+}
+async function pickVcutLine() { // usa uma linha desenhada no Giraffe (selecionada, ou escolhida no mapa)
+  const c = vcS(); if (S.mode === 'demo') { toast('Disponível dentro do Giraffe.'); return; }
+  const lineOf = (f) => { const g = f?.geometry; if (!g) return null; const l = g.type === 'LineString' ? g.coordinates : g.type === 'MultiLineString' ? g.coordinates[0] : g.type === 'Polygon' ? g.coordinates[0].slice(0, 2) : null; return l && l.length >= 2 ? [l[0], l[l.length - 1]].map((p) => [+p[0], +p[1]]) : null; };
+  let fs = []; try { const r = await call('getSelectedFeatures', [], 10000); fs = Array.isArray(r) ? r : r?.features || []; } catch (e) { /* segue */ }
+  let ln = fs.map(lineOf).find(Boolean);
+  if (!ln) { toast('Clique na linha de corte no mapa do Giraffe.'); try { const r = await call('pickRawSections', [], 180000); const arr = Array.isArray(r) ? r : r?.features || (r ? [r] : []); const ids = new Set(arr.map((q) => String(q?.id ?? q?.properties?.id ?? q))); const raw = S.gs?.get('rawSections')?.features || [];
+      ln = arr.map(lineOf).find(Boolean) || raw.filter((f) => ids.has(String(featId(f)))).map(lineOf).find(Boolean); } catch (e) { log('pickRawSections: ' + e.message, true); } }
+  if (!ln) { toast('Nenhuma linha selecionada. Desenhe uma linha no Giraffe, selecione-a e clique de novo.'); return; }
+  c.aLL = ln[0]; c.bLL = ln[1]; c.on = true; c.off = 0; vcAfterSet(c, 'linha do Giraffe'); syncUI(); render(); persist(); if (c.onMap !== false) putVcutOnMap();
+}
 async function drawVcut() {
   const c = vcS();
-  const done = () => { c.on = true; c.off = 0; syncUI(); render(); persist(); if (c.onMap !== false) putVcutOnMap(); };
+  const done = (how) => { c.on = true; c.off = 0; vcAfterSet(c, how || 'cliques'); vcPreview(null); syncUI(); render(); persist(); if (c.onMap !== false) putVcutOnMap(); };
   if (S.mode === 'demo') { c.aLL = DEMO.P.inverse([-70, 4]); c.bLL = DEMO.P.inverse([70, 4]); done(); return; }
   const coordOf = (r) => { const g = r?.geometry || r?.features?.[0]?.geometry || r; const co = Array.isArray(g?.coordinates) ? g.coordinates : Array.isArray(r) ? r : r?.lng != null ? [r.lng, r.lat] : null; return co && isFinite(+co[0]) && isFinite(+co[1]) ? [+co[0], +co[1]] : null; };
   try {
     toast('Clique no mapa do Giraffe no INÍCIO da linha de corte.');
-    const a = coordOf(await call('drawPoint', [], 180000)); if (!a) throw new Error('sem ponto');
-    toast('Agora clique no FIM da linha de corte.');
-    const b = coordOf(await call('drawPoint', [], 180000)); if (!b) throw new Error('sem ponto');
-    c.aLL = a; c.bLL = b; done();
+    const ra = await call('drawPoint', [], 180000); log('drawPoint (início) → ' + JSON.stringify(ra)?.slice(0, 160)); const a = coordOf(ra); if (!a) throw new Error('sem ponto');
+    await vcPreview([a]); toast('Agora clique no FIM da linha de corte.');
+    const rb = await call('drawPoint', [], 180000); log('drawPoint (fim) → ' + JSON.stringify(rb)?.slice(0, 160)); const b = coordOf(rb); if (!b) throw new Error('sem ponto');
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-7) throw new Error('os dois pontos vieram iguais');
+    await vcPreview([a, b]); c.aLL = a; c.bLL = b; done('cliques');
   } catch (e) {
-    log('drawPoint: ' + e.message, true);
+    log('drawPoint: ' + e.message, true); vcPreview(null);
     try { toast('Desenhe um polígono no mapa: a PRIMEIRA aresta vira a linha de corte.'); const r = await call('getUserDrawnPolygon', [], 180000); const g = r?.geometry || r?.features?.[0]?.geometry || (r?.type === 'Polygon' ? r : null); const rg = g ? (g.type === 'Polygon' ? g.coordinates[0] : g.coordinates[0][0]) : null; if (!rg || rg.length < 2) throw new Error('nenhum polígono'); c.aLL = [+rg[0][0], +rg[0][1]]; c.bLL = [+rg[1][0], +rg[1][1]]; done(); }
     catch (e2) { toast('Desenho cancelado ou indisponível.'); }
   }
@@ -1653,7 +1695,7 @@ function* bldgShadowsGen(prisms, trees, noCast, sun, key, meshes = [], flatsHi =
   return out;
 }
 let SHJ = { key: '', prog: 0, starts: 0, last: null, why: '', jobs: [], running: false, drawn: 0 };
-const shSt = (t) => { const el = document.getElementById('shBldgSt'); if (el) el.textContent = t; SHJ.why = t; };
+const shSt = (t) => { if (S._pubRect) return; const el = document.getElementById('shBldgSt'); if (el) el.textContent = t; SHJ.why = t; };
 // Fila de cálculo em segundo plano: a vista ativa tem prioridade; vistas da publicação esperam a vez (não cancelam a ativa).
 function shRun() {
   if (SHJ.running) return; SHJ.running = true;
@@ -1664,7 +1706,7 @@ function shRun() {
     try { while (!r.done && performance.now() - t0 < 14) r = job.gen.next(); }
     catch (e) { jobs.splice(jobs.indexOf(job), 1); log('Sombra sobre volumes falhou: ' + e.message, true); if (!job.pub) shSt('Falha no cálculo: ' + e.message); setTimeout(tick, 0); return; }
     if (r.done) {
-      jobs.splice(jobs.indexOf(job), 1); shcPut(job.key, r.value);
+      jobs.splice(jobs.indexOf(job), 1); shcPut(job.key, r.value); SHJ.done = (SHJ.done || 0) + 1;
       if (job.pub) { if (!jobs.some((j) => j.pub)) { if (pubBusy) pubAgain = true; else schedulePublish(); } }
       else { const L = SHJ.last; shSt(L.faces ? `Sombra calculada: ${L.faces} faces sombreadas em ${L.prisms} volumes (${(L.ms / 1000).toFixed(1)} s).` : `Cálculo concluído, mas nenhuma face recebeu sombra (${L.prisms} volumes, ${L.casters} projetam, sol a ${L.sunAlt}°).`); scheduleRender(false); }
     } else if (!job.pub) shSt(`Calculando sombra sobre os edifícios… ${Math.round(SHJ.prog * 100)}%`);
@@ -1904,7 +1946,7 @@ function render(fast = false) {
         const onCut = it.vc && Math.abs(it.vc.nx * a[0] + it.vc.ny * a[1] - it.vc.d) < 1e-3 && Math.abs(it.vc.nx * b[0] + it.vc.ny * b[1] - it.vc.d) < 1e-3;
         const ctW = onCut ? (st.cut || {}) : null; if (ctW) { cutUsed = true; cutWalls.push([a, b, it.z0, it.z1, null]); }
         const wc = fill === 'none' ? 'none' : ctW ? (ctW.mode === 'custom' ? (ctW.color || '#1B1B1B') : fill) : mix(fill, '#000000', Math.min(0.9, Math.max(0, tone)));
-        const wface = addFace([q], { t: 'poly', g, rings: [q], fill: wc, fop: L.fillOp, ...faceStroke(L, wc, opaque) }, ctW && ctW.hatch && ctW.hatch !== 'none' ? [{ t: 'poly', g, rings: [q], fill: `url(#kvhatch-${ctW.hatch})`, fop: 1, stroke: 'none', sw: 0, noMerge: true }] : null); if (ctW) cutWalls[cutWalls.length - 1][4] = wface; wface.opaque = opaque; wface.gid = gid; wface.pl = [nx, ny, 0, nx * a[0] + ny * a[1]]; wf[i] = wface; wface.shk = pIdx + ':' + front.length + ':' + i; wface.shw = { a, tx: dx / len, ty: dy / len }; wface.shFill = wc;
+        const wface = addFace([q], { t: 'poly', g, rings: [q], fill: wc, fop: L.fillOp, ...faceStroke(L, wc, opaque) }, ctW && ctW.hatch && ctW.hatch !== 'none' ? [{ t: 'poly', g, rings: [q], fill: `url(#kvhatch-${ctW.hatch})`, fop: 1, stroke: 'none', sw: 0, noMerge: true }] : null); if (ctW) cutWalls[cutWalls.length - 1][4] = wface; wface.opaque = opaque; wface.gid = gid; wface.pl = [nx, ny, 0, nx * a[0] + ny * a[1]]; wface.it = it; wf[i] = wface; wface.shk = pIdx + ':' + front.length + ':' + i; wface.shw = { a, tx: dx / len, ty: dy / len }; wface.shFill = wc;
       }
       front.push(fr);
     }
@@ -1925,7 +1967,7 @@ function render(fast = false) {
       const pf = (L.contourW != null || st.perfilGroup === false || st.perfilOn === false) ? perfilOf(it.lk) : perfilOf(domOf.get(gid).lk); const wS = pf.w, wI = L.strokeW; const c = L.stroke, dash = L.dash;
       const H0 = st.hid || {}; const hOn = L.hidMode ? L.hidMode === 'on' : !!H0.on; const hW = L.hidW ?? H0.w ?? 0.5;
       const hz = hOn && hW > 0 ? { c: L.hidC || H0.color || '#8E9196', w: hW, dash: H0.dash || 'dash' } : null;
-      const cw = st.cut?.lineW; const E = (a, b, z0, z1, sil, fs, cut, back) => { if (back && !hz) return; if (c === 'none' && !hz) return; if (wS <= 0 && wI <= 0 && !hz) return; edges.push({ a: [a[0], a[1], z0], b: [b[0], b[1], z1], c, wS: cut && cw != null && cw !== '' ? +cw : wS, wI, sil, cut, back, hz, dash, pc: cut && st.cut?.lineC ? st.cut.lineC : pf.c, pdash: cut ? 'solid' : pf.dash, g, fs: fs.filter(Boolean) }); };
+      const cw = st.cut?.lineW; const E = (a, b, z0, z1, sil, fs, cut, back) => { if (back && !hz) return; if (c === 'none' && !hz) return; if (wS <= 0 && wI <= 0 && !hz) return; edges.push({ lf: [L.floorC || L.stroke, L.floorW ?? L.strokeW], a: [a[0], a[1], z0], b: [b[0], b[1], z1], c, wS: cut && cw != null && cw !== '' ? +cw : wS, wI, sil, cut, back, hz, dash, pc: cut && st.cut?.lineC ? st.cut.lineC : pf.c, pdash: cut ? 'solid' : pf.dash, g, fs: fs.filter(Boolean) }); };
       it.poly.forEach((ring, ri) => {
         const fr = front[ri]; const wf = wallF[ri]; const n = ring.length;
         for (let i = 0; i < n; i++) {
@@ -2097,7 +2139,7 @@ function render(fast = false) {
   // visible silhouette segments
   const silPaths = [];
   if (!fast && zOp && edges.length) {
-    const eps0 = 0.04 + 1.2 / (sc * q); const grp = st.perfilGroup !== false; const seam = st.mergeCoplanar !== false;
+    const eps0 = 0.04 + 1.2 / (sc * q); const grp = st.perfilGroup !== false; const seam = st.mergeCoplanar !== false; const stackJ = st.stackJoin !== false;
     const at = (px, py, arr) => (px < 0 || py < 0 || px >= ZW || py >= ZH ? -1 : arr[py * ZW + px]);
     for (const e of edges) {
       const A = P3(...e.a), B = P3(...e.b); const ax = tx(A), ay = ty(A), bx = tx(B), by = ty(B); const len = Math.hypot(bx - ax, by - ay); if (len < 0.01) continue;
@@ -2105,6 +2147,7 @@ function render(fast = false) {
       const eI = !e.back && e.wI > 0 && e.c !== 'none' ? { ...e, w: e.wI } : null;
       const eP = !e.back && e.wS > 0 && e.c !== 'none' ? { ...e, w: e.wS, c: e.pc, dash: e.pdash, perf: true } : eI; // sem perfil: contorno vira linha comum
       const eH = e.hz ? { ...e, w: e.hz.w, c: e.hz.c, dash: e.hz.dash, hid: true } : null;
+      const eJ = !e.back && e.lf && e.lf[1] > 0 && e.lf[0] !== 'none' ? { ...e, c: e.lf[0], w: e.lf[1], dash: 'solid', sil: false, floor: true } : null;
       const P = (t) => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
       const ownOpq = e.fs.some((f) => f.opaque); const epsC = 0.02 + 0.5 / (sc * q); const mx = nx / 1.8 * 0.9, my = ny / 1.8 * 0.9;
       const stateAt = (t) => {
@@ -2116,15 +2159,20 @@ function render(fast = false) {
           if (!vis) { const z = at(px, py, zOp); vis = z !== -1 && d - epsC <= z; } } // fundo no ponto não torna visível uma aresta cuja face está coberta // superfície coplanar por cima (ex.: piso 2D sobre a laje) não esconde a aresta
         else { const z = at(px, py, zOp); vis = z === -1 || d - eps0 <= z; }
         const visRaw = vis;
+        let join = false;
         if (vis && seam && !e.floor) { // junção entre faces coplanares da mesma cor (ou a mesma face dos dois lados): sem linha
           const f1 = at(Math.floor(fx + nx), Math.floor(fy + ny), idOp), f2 = at(Math.floor(fx - nx), Math.floor(fy - ny), idOp);
           if (f1 >= 0 && f2 >= 0) { const F1 = faces[f1], F2 = faces[f2];
             // só é junção se as duas faces encostam de fato na aresta (profundidade contínua dos dois lados)
             const tol = eps0 * 4 + 0.1, z1 = at(Math.floor(fx + nx), Math.floor(fy + ny), zOp), z2 = at(Math.floor(fx - nx), Math.floor(fy - ny), zOp);
             const touch = Math.abs(z1 - d) < tol && Math.abs(z2 - d) < tol;
-            if (F1 === F2 || (touch && F1.pl && F2.pl && F1.op.fill === F2.op.fill && Math.abs(F1.pl[0] - F2.pl[0]) + Math.abs(F1.pl[1] - F2.pl[1]) + Math.abs(F1.pl[2] - F2.pl[2]) < 2e-3 && Math.abs(F1.pl[3] - F2.pl[3]) < 0.05)) vis = false; }
+            if (F1 === F2 || (touch && F1.pl && F2.pl && F1.op.fill === F2.op.fill && Math.abs(F1.pl[0] - F2.pl[0]) + Math.abs(F1.pl[1] - F2.pl[1]) + Math.abs(F1.pl[2] - F2.pl[2]) < 2e-3 && Math.abs(F1.pl[3] - F2.pl[3]) < 0.05)) {
+              // V60: junção horizontal entre volumes diferentes no mesmo plano (torre sobre embasamento): vira linha de pavimento
+              if (F1 !== F2 && stackJ && eJ && F1.it && F2.it && F1.it !== F2.it && Math.abs(e.a[2] - e.b[2]) < 1e-6) join = true;
+              else vis = false; } }
         }
         if (vis) {
+          if (join) return eJ;
           let isP = e.sil;
           if (isP && grp && !e.cut) {
             const sx1 = Math.floor(fx + nx), sy1 = Math.floor(fy + ny), sx2 = Math.floor(fx - nx), sy2 = Math.floor(fy - ny);
@@ -2248,6 +2296,7 @@ function render(fast = false) {
   const bgRect = PR ? `<rect id="L_Fundo" x="${fmt(PR.x)}" y="${fmt(PR.y)}" width="${fmt(PR.w)}" height="${fmt(PR.h)}" fill="${st.bgT ? 'none' : st.bg}"/>` : st.bgT ? '' : `<rect id="L_Fundo" x="-10" y="-10" width="${W + 20}" height="${H + 20}" fill="${st.bg}"/>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${defs.join('')}</defs>${bgRect}${out}${north}</svg>`;
   S.lastSVG = svg; if (!fast && !S._pubRect && typeof schedulePublish === 'function') schedulePublish();
+  if (S._pubRect) return; // publicação: desenha fora da tela, sem trocar a vista mostrada
   const host = $('#drawing'); host.setAttribute('viewBox', navVB()); host.innerHTML = svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
   host.style.background = 'transparent';
   $('#hud').textContent = `${S.edit ? 'EDITANDO · ' : '🔒 '}${S.versions[S.av]?.name || ''} · ${presetName()} · az ${Math.round(S.view.az)}°${S.view.proj === 'ortho' ? ` · el ${(+S.view.el).toFixed(1)}°` : ''} · ${Math.round(S.view.zoom * 100)}% · ${nVol} vol${sun ? (sunUp ? ` · sol ${Math.round(sun.az)}°/${Math.round(sun.alt)}°` : ' · sol abaixo do horizonte') : ''}${fast ? ' · prévia' : ''}`;
@@ -2586,6 +2635,7 @@ async function captureTerrain() {
 function buildTerrItems(force) {
   const T = S._terr; if (!T) return; const R = areaRect() || captureArea()?.R; const dz = +S.style?.terrDz || 0;
   const key = `${dz}|${R ? [R.minx, R.miny, R.maxx, R.maxy].map((v) => v.toFixed(1)).join(',') : '-'}|${T.tris.length}`; if (!force && T.built === key) return; T.built = key;
+  T.cache = T.cache || new Map(); if (force) T.cache.clear(); if (T.cache.has(key)) { const c = T.cache.get(key); S.mapItems[TERR_KEY] = c.items; T.zRef = c.zRef; return; }
   if (!T.tris.length) { S.mapItems[TERR_KEY] = []; return; }
   const M = 25; let tr = T.tris; if (R) tr = tr.filter((t) => { let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity; for (const p of t) { if (p[0] < a) a = p[0]; if (p[0] > b) b = p[0]; if (p[1] < c) c = p[1]; if (p[1] > d) d = p[1]; } return b >= R.minx - M && a <= R.maxx + M && d >= R.miny - M && c <= R.maxy + M; });
   // cota zero: relevo no centro da área (ou do conjunto)
@@ -2599,9 +2649,10 @@ function buildTerrItems(force) {
     const rep = (p) => { const c = cl.get(keyOf(p)); return [c[0] / c[3], c[1] / c[3], c[2] / c[3]]; }; const out = []; const seen = new Set();
     for (const t of tr) { const ks = t.map(keyOf); if (ks[0] === ks[1] || ks[1] === ks[2] || ks[0] === ks[2]) continue; const id = ks.slice().sort().join('|'); if (seen.has(id)) continue; seen.add(id); out.push(t.map(rep)); } tr = out; }
   const faces = tr.map((t) => t.map((p) => [p[0], p[1], p[2] - zRef + dz]));
-  S.mapItems[TERR_KEY] = faces.length ? [{ id: 'terr-base', src: 'map', lk: 'map|' + TERR_KEY, layer: TERR_KEY, usage: 'Relevo', color: '#B7C29F', colorReal: false, kind: 'mesh', faces, shaded: true, patch: true }] : [];
+  const titems = faces.length ? [{ id: 'terr-base', src: 'map', lk: 'map|' + TERR_KEY, layer: TERR_KEY, usage: 'Relevo', color: '#B7C29F', colorReal: false, kind: 'mesh', faces, shaded: true, patch: true }] : [];
+  S.mapItems[TERR_KEY] = titems; T.cache.set(key, { items: titems, zRef }); while (T.cache.size > 8) T.cache.delete(T.cache.keys().next().value);
   if (S.capBox) S.capBox[TERR_KEY] = R || null;
-  const el = document.getElementById('terrInfo'); if (el) el.textContent = `Relevo do mapa base: ${faces.length} triângulos na área; cota zero = ${zRef.toFixed(1)} m (centro da área)${dz ? `, ajuste ${dz > 0 ? '+' : ''}${dz} m` : ''}.`;
+  const el = S._pubRect ? null : document.getElementById('terrInfo'); if (el) el.textContent = `Relevo do mapa base: ${faces.length} triângulos na área; cota zero = ${zRef.toFixed(1)} m (centro da área)${dz ? `, ajuste ${dz > 0 ? '+' : ''}${dz} m` : ''}.`;
 }
 const BASE_KEYS = ['Mapa base · água', 'Mapa base · vegetação', 'Mapa base · uso do solo', 'Mapa base · vias'];
 const VEG_RE = /park|grass|wood|forest|scrub|wetland|garden|meadow|cemetery|golf|national|nature|green|vegetation|tree|landcover/i;
@@ -2973,15 +3024,15 @@ async function drawArea() {
    Vista:  anexo kv-axono-view-<id>.json { fmt, id, name, rev, hash, savedAt, savedBy, w, h, svg }
    (arquivos acima de 8 MB vão em partes <nome>.partN, no mesmo formato do KV Pranchas) */
 const PUB_INDEX = 'kv-axono-views.json'; const pubAttName = (id) => `kv-axono-view-${id}.json`;
-let pubAtts = [], pubT = null, pubBusy = false, pubAgain = false; const pubHash = {}, pubKnown = {}, pubSig = {};
+let pubAtts = [], pubT = null, pubBusy = false, pubAgain = false; const pubHash = {}, pubKnown = {}, pubSig = {}, pubPend = {};
 // assinatura dos dados do desenho (muda quando o modelo muda) e de cada vista: vista com a mesma assinatura já publicada não é refeita
 let dataSigC = { ref: null, n: -1, v: '' };
 function dataSig() {
-  const all = allItems(); const ref = S.items; if (dataSigC.ref === ref && dataSigC.n === all.length && dataSigC.r === S.raster) return dataSigC.v;
+  const all = allItems().filter((it) => it.lk !== 'map|' + TERR_KEY); const ref = S.items; const tsig = S._terr ? S._terr.tris.length + ':' + (S._terr.tris[0]?.[0] || []).map((v) => (+v).toFixed(2)).join(',') : '-'; if (dataSigC.ref === ref && dataSigC.n === all.length && dataSigC.r === S.raster && dataSigC.t === tsig) return dataSigC.v;
   let h = 0; const mix = (x) => { h = (h * 31 + (Math.round(x * 100) | 0)) | 0; };
   for (const it of all) { mix(it.kind.length); mix(it.z0 ?? it.z ?? 0); mix(it.z1 ?? 0); const p = it.poly?.[0]?.[0] || it.pts?.[0] || it.pos || it.faces?.[0]?.[0]; if (p) { mix(p[0]); mix(p[1]); } if (it.id) for (let k = 0; k < String(it.id).length; k++) h = (h * 31 + String(it.id).charCodeAt(k)) | 0; }
-  const v = `${all.length}.${(h >>> 0).toString(36)}.${S.raster ? S.raster.W + 'x' + S.raster.H : 0}.${(S.glbItems || []).length}`;
-  dataSigC = { ref, n: all.length, r: S.raster, v }; return v;
+  const v = `${all.length}.${(h >>> 0).toString(36)}.${S.raster ? S.raster.W + 'x' + S.raster.H : 0}.${(S.glbItems || []).length}.${tsig}`;
+  dataSigC = { ref, n: all.length, r: S.raster, t: tsig, v }; return v;
 }
 function viewSig(i) { const v = S.versions[i]; const common = {}; for (const k of COMMON_STYLE_KEYS) common[k] = S.style[k]; return strHash(VERSION + '|' + dataSig() + '|' + S.W + 'x' + S.H + '|' + JSON.stringify(v) + '|' + JSON.stringify(common) + '|' + JSON.stringify(S.cropUI || null)); }
 function strHash(s) { let h = 0, g = 0; for (let i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) | 0; if ((i & 1023) === 0) g = (g * 17 + h) | 0; } return (h >>> 0).toString(36) + (g >>> 0).toString(36) + '-' + s.length; }
@@ -3026,16 +3077,20 @@ async function publishAll(force, manual) {
     const getIndex = async () => { if (index) return index; index = { fmt: 1, app: 'KV Axonometria', views: [] }; await pubRefreshAtts(); const ia = pubAttBy(PUB_INDEX);
       if (ia) { try { const d = await pubFetch(ia); if (d && Array.isArray(d.views)) index = d; } catch (e) { log('Índice de publicação ilegível: ' + e.message, true); } } return index; };
     // uma vista por vez, com pausa entre elas (a página continua respondendo); vistas sem mudança são puladas
-    const out = []; let nr = 0, skipped = 0;
+    const out = []; let nr = 0, skipped = 0; const why = [];
     for (const { v, i } of list) {
       const sig = viewSig(i);
       if (!force && pubSig[v.id] === sig) { skipped++; continue; }
-      if (!force && !pubSig[v.id]) { const idx = await getIndex(); const e = idx.views.find((q) => q.id === v.id); if (e && e.sig === sig && !e.shPending) { pubSig[v.id] = sig; pubHash[v.id] = e.hash; skipped++; continue; } }
+      // publicada sem a sombra sobre os edifícios (ainda em cálculo): só refaz quando algum cálculo terminar
+      if (!force && pubPend[v.id] && pubPend[v.id].sig === sig && pubPend[v.id].done === (SHJ.done || 0)) { skipped++; continue; }
+      if (!force && !pubSig[v.id]) { const idx = await getIndex(); const e = idx.views.find((q) => q.id === v.id); if (e && e.sig === sig && (!e.shPending || !(S.versions[i]?.style?.sh?.on && S.versions[i]?.style?.sh?.bldg))) { pubSig[v.id] = sig; pubHash[v.id] = e.hash; skipped++; continue; }
+        why.push(`${v.name}: ${!e ? 'nova' : e.sig !== sig ? 'mudou' : 'sombra pendente'}`); }
+      else if (!force) why.push(`${v.name}: ${pubPend[v.id] ? 'sombra calculada' : 'mudou'}`);
       setPubStatus(`Preparando “${v.name}”…`); await sleep(40);
       if (!S.versions.includes(v)) continue; const ii = S.versions.indexOf(v);
-      const o = renderVersionSVG(ii); nr++; if (o) out.push({ v, o, h: strHash(o.svg), sig, shPending: o.shPending });
+      const o = renderVersionSVG(ii); nr++; if (o) { out.push({ v, o, h: strHash(o.svg), sig, shPending: o.shPending }); if (o.shPending) pubPend[v.id] = { sig, done: SHJ.done || 0 }; else delete pubPend[v.id]; }
     }
-    if (nr) render(false);
+    if (nr) { render(false); log(`Publicação: ${nr} de ${list.length} vista(s) redesenhada(s)${force ? ' (publicar todas)' : why.length ? ' — ' + why.slice(0, 8).join(' · ') : ''}`); }
     const anyChange = force || out.some((x) => pubHash[x.v.id] !== x.h) || list.length !== Object.keys(pubHash).filter((id) => S.versions.some((v) => v.id === id && v.pub)).length || S._pubDirtyIndex;
     if (!anyChange) { for (const x of out) if (!x.shPending) pubSig[x.v.id] = x.sig; setPubStatus(`${list.length} versão(ões) publicada(s) para o KV Pranchas — sem mudanças (${hm(Date.now())}).`); if (manual) toast('As vistas publicadas já estão atualizadas.'); return; }
     setPubStatus('Publicando…');
@@ -3420,14 +3475,14 @@ function syncUI() {
   const isPlan = v.proj === 'ortho' && v.el >= 89.5; $('#fPlanRot').hidden = !isPlan; $('#planRot').value = Math.round(((v.az - 180) % 360 + 360) % 360);
   $('#areaMode').value = S.area.mode; $('#fBuffer').hidden = S.area.mode !== 'project';
   const HH = st.hid || {}; $('#hidOn').checked = !!HH.on; $('#hidC').value = HH.color || '#8E9196'; $('#hidW').value = HH.w ?? 0.5; $('#hidDash').value = HH.dash || 'dash';
-  renderStyleLib(); $('#palette').value = st.palette; $('#perfilGroup').checked = st.perfilGroup !== false; $('#perfilOn').checked = st.perfilOn !== false; $('#mergeCoplanar').checked = st.mergeCoplanar !== false; $('#baseSrc').value = st.baseSrc || 'giraffe'; $('#colorMode').value = st.colorMode;
+  renderStyleLib(); $('#palette').value = st.palette; $('#perfilGroup').checked = st.perfilGroup !== false; $('#perfilOn').checked = st.perfilOn !== false; $('#mergeCoplanar').checked = st.mergeCoplanar !== false; $('#stackJoin').checked = st.stackJoin !== false; $('#baseSrc').value = st.baseSrc || 'giraffe'; $('#colorMode').value = st.colorMode;
   $('#bg').value = st.bg; $('#bgT').checked = st.bgT; $('#ground').checked = st.ground; $('#groundFill').value = st.groundFill;
   $('#north').checked = st.north; $('#northBox').hidden = !st.north; $('#northStyle').value = st.northStyle || 'crossN'; $('#northC1').value = st.northC1 || '#1B1B1B'; $('#northC2').value = st.northC2 || '#FFFFFF'; $('#northLabel').checked = st.northLabel !== false; $('#northPos').value = st.northPos || 'br';
   const so = st.soil || {}; $('#soilOn').checked = !!so.on; $('#soilColor').value = so.color || '#C8B89A'; $('#soilLine').value = so.line || '#5D4A33'; $('#drapeRoofs').checked = st.drapeRoofs; $('#autoSync').checked = S.autoSync;
   { const mz = Math.max(10, ...S.items.filter((i) => i.kind === 'prism').map((i) => i.z1)); $('#cutH').max = String(Math.ceil(mz + 1)); if (v.cutH == null) v.cutH = Math.min(3, mz); }
   { const c = v.vcut || {}; const has = !!(c.aLL && c.bLL); $('#vcOn').checked = !!c.on && has; $('#vcBox').hidden = !has; $('#vcOff').value = $('#vcOffN').value = String(+c.off || 0); $('#vcMap').checked = c.onMap !== false;
-    const VC = has ? vcutPlane() : null; $('#vcInfo').textContent = !has ? 'Nenhuma linha de corte nesta vista.' : VC ? `Linha de ${VC.len.toFixed(1)} m; olhando para ${['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(((Math.atan2(VC.nx, VC.ny) / D2R + 360) % 360) / 45) % 8]}${c.off ? `, deslocada ${(+c.off).toFixed(1)} m` : ''}.` : 'Corte desligado.';
-    const tc = st.tcut || {}; $('#tcOn').checked = tc.on !== false; $('#tcColor').value = tc.color || '#C8B89A'; $('#tcHatch').value = tc.hatch || 'dots'; $('#tcHatchC').value = tc.hatchColor || '#7A6247'; $('#tcSpacing').value = $('#tcSpacingN').value = String(tc.spacing ?? 6); $('#tcDepth').value = $('#tcDepthN').value = String(tc.depth ?? 3); $('#tcLineW').value = String(tc.lineW ?? 1.4); $('#tcLine').value = tc.line || '#3E2F1E'; }
+    const VC = has ? vcutPlane() : null; const ck = has ? vcCheck(c) : null; $('#vcInfo').textContent = !has ? 'Nenhuma linha de corte nesta vista.' : VC ? `Linha de ${VC.len.toFixed(1)} m; olhando para ${['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(((Math.atan2(VC.nx, VC.ny) / D2R + 360) % 360) / 45) % 8]}${c.off ? `, deslocada ${(+c.off).toFixed(1)} m` : ''}.${ck && ck.crosses === false ? ` ⚠ Não atravessa a área do modelo (passa a ${ck.dist.toFixed(0)} m do centro): redesenhe a linha sobre a área.` : ck && ck.crosses ? ' Atravessa a área do modelo.' : ''}` : 'Corte desligado.';
+    const tc = st.tcut || {}; $('#tcOn').checked = tc.on !== false; $('#tcPreset').value = ''; $('#tcColor').value = tc.color || '#C8B89A'; $('#tcHatch').value = tc.hatch || 'dots'; $('#tcHatchC').value = tc.hatchColor || '#7A6247'; $('#tcSpacing').value = $('#tcSpacingN').value = String(tc.spacing ?? 6); $('#tcDepth').value = $('#tcDepthN').value = String(tc.depth ?? 3); $('#tcLineW').value = String(tc.lineW ?? 1.4); $('#tcLine').value = tc.line || '#3E2F1E'; }
   $('#terrDz').value = $('#terrDzN').value = String(+(st.terrDz || 0));
   $('#cutOn').checked = !!v.cutOn; $('#fCutH').hidden = !v.cutOn;
   const ct = st.cut || {}; $('#cutMode').value = ct.mode || 'element'; $('#cutColor').value = ct.color || '#1B1B1B'; $('#cutHatch').value = ct.hatch || 'none'; $('#cutHatchC').value = ct.hatchColor || '#1B1B1B'; $('#cutLineW').value = ct.lineW ?? ''; $('#cutLineC').value = ct.lineC || st.northC1 || '#1B1B1B';
@@ -3516,7 +3571,9 @@ function wireUI() {
   $('#btnTerrReload').onclick = () => { S.vis['map|' + TERR_KEY] = true; captureLk('map|' + TERR_KEY); };
   { const tcS = () => (S.style.tcut = S.style.tcut || { on: true, color: '#C8B89A', hatch: 'dots', hatchColor: '#7A6247', spacing: 6, depth: 3, line: '#3E2F1E', lineW: 1.4 });
     $('#vcOn').onchange = (e) => { const c = vcS(); if (e.target.checked && !(c.aLL && c.bLL)) { e.target.checked = false; toast('Desenhe a linha de corte no mapa ou use "Linha pela vista atual".'); return; } c.on = e.target.checked; syncUI(); render(); persist(); };
-    $('#btnVcDraw').onclick = drawVcut; $('#btnVcView').onclick = vcutFromView; $('#btnVcLook').onclick = vcutLook;
+    $('#btnVcDraw').onclick = drawVcut; $('#btnVcPick').onclick = pickVcutLine;
+    const TC_PRESETS = { terra: { color: '#C8B89A', hatch: 'dots', hatchColor: '#7A6247', line: '#3E2F1E', lineW: 1.4 }, cinza: { color: '#D9D9D9', hatch: 'none', line: '#5A5A5A', lineW: 1.2 }, branco: { color: '#FFFFFF', hatch: 'diag', hatchColor: '#8A8A8A', spacing: 5, line: '#1B1B1B', lineW: 1.4 }, preto: { color: '#1B1B1B', hatch: 'none', line: '#1B1B1B', lineW: 1.4 }, concreto: { color: '#BDBDBD', hatch: 'cross', hatchColor: '#7A7A7A', spacing: 6, line: '#3A3A3A', lineW: 1.2 } };
+    $('#tcPreset').onchange = (e) => { const p = TC_PRESETS[e.target.value]; if (!p) return; Object.assign(tcS(), p); syncUI(); render(); persist(); }; $('#btnVcView').onclick = vcutFromView; $('#btnVcLook').onclick = vcutLook;
     $('#btnVcFlip').onclick = () => { const c = vcS(); c.flip = !c.flip; syncUI(); render(); persist(); if (c.cid && c.onMap !== false) putVcutOnMap(); };
     bindRange('vcOff', () => +(S.view.vcut?.off || 0), (v) => { vcS().off = v; }, (fast) => { viewChanged(fast); if (!fast) { const c = vcS(); syncUI(); if (c.cid && c.onMap !== false) { clearTimeout(S._vcT); S._vcT = setTimeout(putVcutOnMap, 1500); } } });
     $('#vcMap').onchange = async (e) => { const c = vcS(); c.onMap = e.target.checked; persist(); if (e.target.checked) await putVcutOnMap(); else { await removeVcutFromMap(c); persist(); } };
@@ -3643,6 +3700,7 @@ function wireUI() {
   $('#perfilOn').onchange = (e) => { S.style.perfilOn = e.target.checked; render(); persist(); buildStyleUI(); };
   $('#perfilGroup').onchange = (e) => { S.style.perfilGroup = e.target.checked; render(); persist(); };
   $('#mergeCoplanar').onchange = (e) => { S.style.mergeCoplanar = e.target.checked; render(); persist(); };
+  $('#stackJoin').onchange = (e) => { S.style.stackJoin = e.target.checked; render(); persist(); };
   $('#northStyle').innerHTML = NORTH_STYLES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
   const nst = (id, k, prop = 'value') => ($('#' + id).oninput = (e) => { S.style[k] = e.target[prop]; scheduleRender(); persist(); });
   nst('northStyle', 'northStyle'); nst('northC1', 'northC1'); nst('northC2', 'northC2'); nst('northLabel', 'northLabel', 'checked'); nst('northPos', 'northPos');
