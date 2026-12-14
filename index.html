@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V64</title>
+<title>KV Axonometria — Beta V65</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -448,14 +448,17 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V64 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V65 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V64 */
+/* KV Axonometria — Beta V65 */
+/* V65: linha de corte num layer próprio do Giraffe ('KV Axonometria · Corte', visível); relevo do mapa base tem prioridade no perfil
+   quando o layer está ligado; diagnóstico do perfil do corte (fonte, trechos, cotas).
+   V64 (anterior): */
 /* V64: terreno cortado/perfil ao longo de toda a linha de corte (também fora da área do modelo), com relevo de patch ou do mapa base;
    relevo do mapa base baixado também sob as linhas de corte; linha de corte no mapa criada como linhas simples (o Giraffe recusa MultiLineString).
    V63 (anterior): */
@@ -593,7 +596,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V64';
+const VERSION = 'V65';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1452,9 +1455,9 @@ async function putVcutOnMap() {
   await removeVcutFromMap(c); const g = vcutFeatureGeom(c); if (!g) return false;
   const id = 'c' + Date.now().toString(36) + SESSION; c.cid = id;
   const props = { kv_axo_vcut: true, kv_axo_id: id, kv_axo_project: projId(), name: 'Corte da Axonometria · ' + (S.versions[S.av]?.name || ''), usage: 'Corte da Axonometria', stroke: '#D83918', color: '#D83918', strokeWidth: 2.5, strokeDasharray: [8, 3, 2, 3] };
-  try { await call('createDrawingLayer', [AREA_LAYER], 15000); } catch (e) { /* já existe */ }
+  try { await call('createDrawingLayer', [VC_LAYER], 15000); } catch (e) { /* já existe */ }
   const parts = g.coordinates.map((l, k) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: l }, properties: { ...props, kv_axo_role: k === 0 ? 'main' : 'arrow', ...(k ? { strokeDasharray: undefined, strokeWidth: 2 } : {}) } }));
-  for (const lid of [AREA_LAYER, 'default']) { try { for (const f of parts) await call('createRawSection', [{ ...f, properties: { ...f.properties, layerId: lid } }], 20000); log('Linha de corte criada no Giraffe'); persist(); return true; } catch (e) { /* próximo */ } }
+  for (const lid of [VC_LAYER, AREA_LAYER, 'default']) { try { for (const f of parts) await call('createRawSection', [{ ...f, properties: { ...f.properties, layerId: lid } }], 20000); log('Linha de corte criada no Giraffe'); persist(); return true; } catch (e) { /* próximo */ } }
   toast('Não consegui criar a linha de corte no mapa do Giraffe; ela continua salva na Axonometria.'); return false;
 }
 function followVcutFeature(list) { // linha movida no Giraffe → atualiza o corte das vistas que a usam
@@ -1468,7 +1471,7 @@ function followVcutFeature(list) { // linha movida no Giraffe → atualiza o cor
       if (!same) { c.aLL = a; c.bLL = b; c.off = 0; touched = true; } } }
   if (touched) { log('Linha de corte editada no Giraffe: corte atualizado'); setTimeout(() => { syncUI(); render(); persist(); }, 0); }
 }
-const VC_PREVIEW = 'KV Axonometria · corte (prévia)';
+const VC_PREVIEW = 'KV Axonometria · corte (prévia)'; const VC_LAYER = 'KV Axonometria · Corte';
 async function vcPreview(pts) { // prévia temporária no mapa do Giraffe (só nesta sessão)
   if (S.mode !== 'giraffe') return; const feats = [];
   if (pts && pts.length === 1) feats.push({ type: 'Feature', properties: { color: '#D83918', stroke: '#D83918' }, geometry: { type: 'Point', coordinates: pts[0] } });
@@ -1552,8 +1555,11 @@ function vcTerrainProfile(VC, pre) {
     if (pts.length < 2) return null; pts.sort((p, q) => u(p) - u(q)); let P = pts[0], Q = pts[pts.length - 1]; let u0 = u(P), u1 = u(Q); if (u1 - u0 < 1e-3 || u1 <= 0 || u0 >= L) return null;
     const zAt = (x) => P[2] + (Q[2] - P[2]) * (x - u0) / (u1 - u0); const c0 = Math.max(0, u0), c1 = Math.min(L, u1);
     return [[VC.P0[0] + VC.tx * c0, VC.P0[1] + VC.ty * c0, zAt(c0)], [VC.P0[0] + VC.tx * c1, VC.P0[1] + VC.ty * c1, zAt(c1)]]; };
-  let segs = []; for (const m of meshes) for (const f of m.faces) { const s = cut(f); if (s) segs.push(s); }
-  if (!segs.length && useBase) for (const t of T.tris) { const a = sd(t[0]), b = sd(t[1]), c = sd(t[2]); if ((a > 0 && b > 0 && c > 0) || (a < 0 && b < 0 && c < 0)) continue; const s = cut(t.map((p) => [p[0], p[1], p[2] - T.zRef + dz])); if (s) segs.push(s); }
+  let segs = []; let src = '';
+  if (useBase) { src = 'relevo do mapa base'; for (const t of T.tris) { const a = sd(t[0]), b = sd(t[1]), c = sd(t[2]); if ((a > 0 && b > 0 && c > 0) || (a < 0 && b < 0 && c < 0)) continue; const s = cut(t.map((p) => [p[0], p[1], p[2] - T.zRef + dz])); if (s) segs.push(s); } }
+  if (!segs.length) { const lks = new Set(); for (const m of meshes) for (const f of m.faces) { const s = cut(f); if (s) { segs.push(s); lks.add(lkName(m.lk)); } } if (segs.length) src = 'elementos com patch: ' + [...lks].slice(0, 6).join(', '); }
+  let cov = 0, zl = Infinity, zh = -Infinity; for (const [P, Q] of segs) { cov += Math.hypot(Q[0] - P[0], Q[1] - P[1]); zl = Math.min(zl, P[2], Q[2]); zh = Math.max(zh, P[2], Q[2]); }
+  S._vcDiag = { fonte: src || 'nenhum relevo cruza a linha (usa o plano 0)', trechos: segs.length, metrosComRelevo: +cov.toFixed(1), comprimento: +L.toFixed(1), cotas: segs.length ? [+zl.toFixed(1), +zh.toFixed(1)] : null, relevoBaseLigado: isVis('map|' + TERR_KEY), relevoBaseTri: T?.tris?.length || 0, relevoBaseCobreLinha: T?.cov ? vcCovered(S.view.vcut) : null, malhasPatchVisiveis: meshes.length };
   VCP.key = key; VCP.segs = segs; return segs;
 }
 function vcCovered(c) { const T = S._terr; if (!T || !T.cov || !c?.aLL || !c?.bLL) return true; const g = vcutFeatureGeom(c); if (!g) return true; const P = S.projector; return g.coordinates[0].every((p) => { const w = P.forward(p); return w[0] >= T.cov.minx && w[0] <= T.cov.maxx && w[1] >= T.cov.miny && w[1] <= T.cov.maxy; }); }
@@ -3786,7 +3792,7 @@ function wireUI() {
   $('#fileStyle').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { loadSnapshot(JSON.parse(await f.text())); renderVersions(); syncUI(); buildLayerUI(); buildStyleUI(); render(); persist(); toast('Configuração importada.'); } catch (err) { toast('Arquivo inválido.'); } e.target.value = ''; };
   $('#btnProbeGltf').onclick = probeGltf;
   $('#btnCopyDiag').onclick = async () => {
-    const d = { app: 'KV Axonometria', version: VERSION, mode: S.mode, inFrame: window.parent !== window, msgs: MSG, stateKeys: S.gs ? Object.keys(S.gs.attr || {}) : null, items: S.items.length, map: Object.fromEntries(Object.entries(S.mapItems).map(([k, v]) => [k, v.length])), ctx: S.ctxItems.length, raster: S.raster ? { W: S.raster.W, H: S.raster.H, bounds: S.raster.bounds } : null, versions: S.versions.map((v) => v.name), view: S.view, vis: S.vis, area: S.area, terrain: { diag: S._terrDiag || null, zRef: S._terr?.zRef ?? null, dz: S.style.terrDz || 0, baseElevation: (() => { const fs = S.gs?.get('rawSections')?.features || []; let n = 0, nz = 0, a = Infinity, b = -Infinity; for (const f of fs) { const v = f.properties?._baseElevation; if (v == null) continue; n++; if (+v) nz++; a = Math.min(a, +v); b = Math.max(b, +v); } return { n, naoZero: nz, min: isFinite(a) ? a : null, max: isFinite(b) ? b : null }; })() }, lineColors: (() => { const o = {}; for (const it of allItems()) { if (it.kind !== 'line' || it.alt || !it.lk.startsWith('draw|')) continue; const a = (o[lkName(it.lk)] = o[lkName(it.lk)] || { n: 0, semCor: 0, cores: {}, exemplos: [] }); a.n++; if (it.colorReal === false) a.semCor++; else a.cores[it.color] = (a.cores[it.color] || 0) + 1; if (a.exemplos.length < 3 && it.cprops) a.exemplos.push({ id: it.id, props: it.cprops }); } return o; })(), shadow: { on: S.style.sh.on, bldg: S.style.sh.bldg, noCast: S.style.sh.noCast, pcLoaded: !!PC(), sun: (() => { try { return sunPos(); } catch (e) { return String(e); } })(), running: !!SHJ.key, queue: SHJ.jobs.length, cached: SHC.size, starts: SHJ.starts, progress: SHJ.prog, last: SHJ.last, drawnFaces: SHJ.drawn, status: SHJ.why, kinds: allItems().reduce((m, i) => ((m[i.kind] = (m[i.kind] || 0) + 1), m), {}) }, log: S.log.slice(-120) };
+    const d = { app: 'KV Axonometria', version: VERSION, mode: S.mode, inFrame: window.parent !== window, msgs: MSG, stateKeys: S.gs ? Object.keys(S.gs.attr || {}) : null, items: S.items.length, map: Object.fromEntries(Object.entries(S.mapItems).map(([k, v]) => [k, v.length])), ctx: S.ctxItems.length, raster: S.raster ? { W: S.raster.W, H: S.raster.H, bounds: S.raster.bounds } : null, versions: S.versions.map((v) => v.name), view: S.view, vis: S.vis, area: S.area, corteVertical: { plano: (() => { const VC = vcutPlane(); return VC ? { comprimento: +VC.len.toFixed(1), normal: [+VC.nx.toFixed(3), +VC.ny.toFixed(3)], cruzaArea: vcCheck(S.view.vcut || {})?.crosses ?? null } : null; })(), perfil: S._vcDiag || null, estiloTerreno: S.style.tcut || null, estiloCorte: S.style.cut || null, soloCortado: S.style.soil || null }, terrain: { diag: S._terrDiag || null, zRef: S._terr?.zRef ?? null, dz: S.style.terrDz || 0, baseElevation: (() => { const fs = S.gs?.get('rawSections')?.features || []; let n = 0, nz = 0, a = Infinity, b = -Infinity; for (const f of fs) { const v = f.properties?._baseElevation; if (v == null) continue; n++; if (+v) nz++; a = Math.min(a, +v); b = Math.max(b, +v); } return { n, naoZero: nz, min: isFinite(a) ? a : null, max: isFinite(b) ? b : null }; })() }, lineColors: (() => { const o = {}; for (const it of allItems()) { if (it.kind !== 'line' || it.alt || !it.lk.startsWith('draw|')) continue; const a = (o[lkName(it.lk)] = o[lkName(it.lk)] || { n: 0, semCor: 0, cores: {}, exemplos: [] }); a.n++; if (it.colorReal === false) a.semCor++; else a.cores[it.color] = (a.cores[it.color] || 0) + 1; if (a.exemplos.length < 3 && it.cprops) a.exemplos.push({ id: it.id, props: it.cprops }); } return o; })(), shadow: { on: S.style.sh.on, bldg: S.style.sh.bldg, noCast: S.style.sh.noCast, pcLoaded: !!PC(), sun: (() => { try { return sunPos(); } catch (e) { return String(e); } })(), running: !!SHJ.key, queue: SHJ.jobs.length, cached: SHC.size, starts: SHJ.starts, progress: SHJ.prog, last: SHJ.last, drawnFaces: SHJ.drawn, status: SHJ.why, kinds: allItems().reduce((m, i) => ((m[i.kind] = (m[i.kind] || 0) + 1), m), {}) }, log: S.log.slice(-120) };
     try { await navigator.clipboard.writeText(JSON.stringify(d, null, 2)); toast('Diagnóstico copiado.'); } catch (err) { download('KV_axonometria_diagnostico.json', new Blob([JSON.stringify(d, null, 2)])); }
   };
 }
