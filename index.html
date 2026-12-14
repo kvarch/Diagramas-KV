@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V65</title>
+<title>KV Axonometria — Beta V66</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -46,8 +46,11 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 .tabs button[aria-selected="true"]{border-bottom-color:var(--md-sys-color-primary);color:var(--md-sys-color-primary)}
 .panel{padding:16px 12px 24px}
 .panel[hidden]{display:none}
-.panel h2{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;margin:24px 0 8px;color:var(--md-sys-color-on-surface-variant)}
-.panel h2:first-child{margin-top:0}
+.panel h2{font-size:15px;font-weight:700;letter-spacing:0;text-transform:none;line-height:1.3;margin:22px 0 10px;padding-top:16px;border-top:1px solid var(--md-sys-color-outline-variant);color:var(--md-sys-color-on-surface)}
+.panel h2:first-child{margin-top:0;padding-top:0;border-top:0}
+.panel .grp{display:flex;align-items:center;gap:8px;margin:32px -12px 14px;padding:10px 12px;background:var(--md-sys-color-surface-container-high);border-left:4px solid var(--md-sys-color-primary);border-top:1px solid var(--md-sys-color-outline-variant);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--md-sys-color-primary)}
+.panel .grp:first-child{margin-top:-4px}
+.panel .grp + h2{margin-top:6px;padding-top:0;border-top:0}
 .hint{font-size:12.5px;color:var(--md-sys-color-on-surface-variant);margin:4px 0 12px;max-width:62ch}
 .card{background:var(--md-sys-color-surface-container-lowest);border:1px solid var(--md-sys-color-outline-variant);padding:12px;margin-bottom:12px}
 
@@ -250,6 +253,7 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
 <div class="scroll" id="scroll">
   <!-- VISTA -->
   <section class="panel" id="p-vista" role="tabpanel" aria-labelledby="tab-vista">
+    <div class="grp" role="heading" aria-level="2">Vista</div>
     <h2>Versões da vista</h2>
     <p class="hint">Cada versão guarda o seu ângulo, zoom, layers ligados, estilo e área do modelo (o recorte da imagem é comum a todas). Tudo é salvo no projeto do Giraffe e aparece para quem abrir o app no mesmo projeto.</p>
     <div class="list" id="verList"></div>
@@ -275,6 +279,19 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="field" id="fPlanRot" hidden><label for="planRot">Rotação da planta</label><div class="ctl"><input type="number" id="planRot" min="-360" max="360" step="1" aria-label="Rotação da planta em graus"><button id="btnNorthUp">Norte para cima</button></div></div>
     <div class="field"><label for="zoom">Zoom (%)</label><div class="ctl"><input type="range" id="zoom" min="10" max="2000" step="5"><input type="number" id="zoomN" min="2" max="50000" step="5" aria-label="Zoom em porcentagem"></div></div>
 
+    <h2>Recorte da imagem</h2>
+    <label class="check"><input type="checkbox" id="cropOn">Usar recorte na vista e na exportação</label>
+    <div class="field"><label for="cropRatio">Proporção</label><div class="ctl">
+      <select id="cropRatio">
+        <option value="free">Livre</option><option value="16:9">16:9</option><option value="4:3">4:3</option><option value="3:2">3:2</option><option value="1:1">1:1</option>
+        <option value="a4l">A4 paisagem</option><option value="a4p">A4 retrato</option><option value="a3l">A3 paisagem</option><option value="a3p">A3 retrato</option>
+        <option value="9:16">9:16</option><option value="custom">Personalizada</option>
+      </select></div></div>
+    <div class="field" id="fCropCustom" hidden><span class="lbl">Personalizada</span><div class="ctl"><input type="number" id="cropCW" min="1" step="1" aria-label="Largura relativa"><span>×</span><input type="number" id="cropCH" min="1" step="1" aria-label="Altura relativa"></div></div>
+    <label class="check"><input type="checkbox" id="cropShowOut">Mostrar área fora do recorte (escurecida)</label>
+    <div class="row"><button id="btnCropTool">Ajustar recorte</button><button id="btnCropReset">Recorte máximo</button></div>
+    <p class="hint">Na ferramenta Recortar: arraste dentro para mover, nas alças para redimensionar ou fora para desenhar um novo recorte.</p>
+  <div class="grp" role="heading" aria-level="2">Cortes</div>
     <h2>Corte horizontal</h2>
     <label class="check"><input type="checkbox" id="cutOn">Cortar o modelo numa altura (mostra só o que está abaixo)</label>
     <div class="field" id="fCutH"><label for="cutH">Altura do corte (m)</label><div class="ctl"><input type="range" id="cutH" min="0" max="100" step="0.1"><input type="number" id="cutHN" min="-50" max="2000" step="0.1" aria-label="Altura do corte em metros"></div></div>
@@ -290,22 +307,11 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
       <p class="hint" id="vcInfo" aria-live="polite"></p>
     </div>
     <p class="hint">“Usar linha do Giraffe”: desenhe uma linha com a ferramenta de linha do próprio Giraffe (com prévia), selecione-a e clique no botão — ou clique no botão e escolha a linha no mapa. A linha define o plano; as setas no mapa indicam para onde se olha. "Olhar para o corte" muda a projeção para Elevação de frente para o plano. O terreno cortado e as faces cortadas seguem Estilo › Terreno cortado e Superfície de corte.</p>
-    <h2>Recorte da imagem</h2>
-    <label class="check"><input type="checkbox" id="cropOn">Usar recorte na vista e na exportação</label>
-    <div class="field"><label for="cropRatio">Proporção</label><div class="ctl">
-      <select id="cropRatio">
-        <option value="free">Livre</option><option value="16:9">16:9</option><option value="4:3">4:3</option><option value="3:2">3:2</option><option value="1:1">1:1</option>
-        <option value="a4l">A4 paisagem</option><option value="a4p">A4 retrato</option><option value="a3l">A3 paisagem</option><option value="a3p">A3 retrato</option>
-        <option value="9:16">9:16</option><option value="custom">Personalizada</option>
-      </select></div></div>
-    <div class="field" id="fCropCustom" hidden><span class="lbl">Personalizada</span><div class="ctl"><input type="number" id="cropCW" min="1" step="1" aria-label="Largura relativa"><span>×</span><input type="number" id="cropCH" min="1" step="1" aria-label="Altura relativa"></div></div>
-    <label class="check"><input type="checkbox" id="cropShowOut">Mostrar área fora do recorte (escurecida)</label>
-    <div class="row"><button id="btnCropTool">Ajustar recorte</button><button id="btnCropReset">Recorte máximo</button></div>
-    <p class="hint">Na ferramenta Recortar: arraste dentro para mover, nas alças para redimensionar ou fora para desenhar um novo recorte.</p>
-  </section>
+    </section>
 
   <!-- CONTEÚDO -->
   <section class="panel" id="p-conteudo" role="tabpanel" aria-labelledby="tab-conteudo" hidden>
+    <div class="grp" role="heading" aria-level="2">Modelo</div>
     <h2>Layers</h2>
     <p class="hint">Todos os layers do projeto aparecem aqui. Na primeira leitura, cada layer entra ligado ou desligado conforme está no Giraffe; depois, o controle é do app (por versão). Layers ocultos no Giraffe são lidos ao ligar; use ↻ para ler de novo. Elementos atribuídos a scenarios aparecem se pelo menos um dos seus scenarios estiver ligado.</p>
     <div class="field"><label for="lyrSearch">Buscar</label><div class="ctl"><input type="search" id="lyrSearch" placeholder="Nome do layer ou scenario" autocomplete="off"></div></div>
@@ -327,6 +333,7 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="field"><label for="baseSrc">Fonte do mapa base, 3D Buildings e árvores</label><div class="ctl"><select id="baseSrc"><option value="giraffe">Mapa do Giraffe</option><option value="osm">OpenStreetMap (pela área)</option></select></div></div>
     <p class="hint">Tudo é cortado no limite, como numa maquete (o desenho do projeto também, se a opção acima estiver ligada). O limite desenhado fica salvo no projeto. Com “Mapa do Giraffe”, o mapa base, 3D Buildings e árvores vêm do que o mapa do Giraffe tem carregado (enquadre a área); se o Giraffe permitir leitura por área, ela é usada automaticamente. “OpenStreetMap” lê sempre a área inteira, independente da tela.</p>
 
+    <div class="grp" role="heading" aria-level="2">Mapa base</div>
     <h2>Relevo do mapa base</h2>
     <p class="hint">Ligue “Mapa base · relevo 3D” em Layers para ler o terreno 3D do Giraffe (o relevo que aparece com o 3D do mapa ligado). Ele vira superfície no desenho e é usado no solo cortado e no corte vertical.</p>
     <div class="field"><label for="terrDz">Ajuste vertical (m)</label><div class="ctl"><input type="range" id="terrDz" min="-50" max="50" step="0.5"><input type="number" id="terrDzN" min="-2000" max="2000" step="0.5" aria-label="Ajuste vertical do relevo em metros"></div></div>
@@ -340,6 +347,7 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
 
   <!-- ESTILO -->
   <section class="panel" id="p-estilo" role="tabpanel" aria-labelledby="tab-estilo" hidden>
+    <div class="grp" role="heading" aria-level="2">Estilos</div>
     <h2>Estilos salvos</h2>
     <p class="hint">O estilo (tudo desta aba) é de cada vista. Salve o da vista ativa para reaplicar em outras vistas.</p>
     <div class="field"><label for="libName">Nome</label><div class="ctl"><input type="text" id="libName" placeholder="Ex.: Diagrama ciano"><button id="btnLibSave">Salvar</button></div></div>
@@ -353,6 +361,7 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="field"><label for="colorMode">Cor dos volumes</label><div class="ctl">
       <select id="colorMode"><option value="paleta">Por layer (paleta)</option><option value="giraffe">Cores do Giraffe, por layer</option><option value="uso">Por uso</option></select></div></div>
 
+    <div class="grp" role="heading" aria-level="2">Desenho</div>
     <h2>Linhas e faces</h2>
     <label class="check"><input type="checkbox" id="perfilOn" checked>Perfil padrão — desligado, os layers que seguem o padrão ficam sem perfil (os personalizados mantêm o seu)</label>
     <div class="field"><label for="contourW">Perfil padrão</label><div class="ctl"><input type="range" id="contourW" min="0" max="6" step="0.1"><input type="number" id="contourWN" min="0" max="12" step="0.1" aria-label="Espessura do perfil"></div></div>
@@ -362,6 +371,12 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <p class="hint">No conjunto, o perfil usa espessura, cor e traço do layer de maior volume.</p>
     <div class="field"><label for="shade">Sombreamento</label><div class="ctl"><input type="range" id="shade" min="0" max="0.8" step="0.02"><input type="number" id="shadeN" min="0" max="0.8" step="0.02" aria-label="Intensidade do sombreamento das fachadas"></div></div>
 
+    <h2>Arestas ocultas</h2>
+    <label class="check"><input type="checkbox" id="hidOn">Mostrar as arestas escondidas dos volumes (tracejadas)</label>
+    <div class="field"><label for="hidW">Linha</label><div class="ctl"><input type="color" id="hidC" aria-label="Cor das arestas ocultas"><input type="number" id="hidW" min="0" max="12" step="0.1" aria-label="Espessura das arestas ocultas"><select id="hidDash" aria-label="Traço das arestas ocultas"><option value="dash">Tracejado</option><option value="dot">Pontilhado</option><option value="dashdot">Traço-ponto</option><option value="solid">Contínuo</option></select></div></div>
+    <p class="hint">Vale para todos os layers; cada layer pode mostrar, esconder ou ter cor e espessura próprias (Layers, abaixo).</p>
+
+    <div class="grp" role="heading" aria-level="2">Cortes</div>
     <h2>Superfície de corte</h2>
     <div class="field"><label for="cutMode">Preenchimento</label><div class="ctl"><select id="cutMode"><option value="element">Cor do próprio elemento</option><option value="custom">Cor única</option></select><input type="color" id="cutColor" aria-label="Cor da superfície de corte"></div></div>
     <div class="field"><label for="cutHatch">Hachura</label><div class="ctl"><select id="cutHatch"><option value="none">Sem hachura</option><option value="diag">Diagonal</option><option value="cross">Cruzada</option></select><input type="color" id="cutHatchC" aria-label="Cor da hachura"></div></div>
@@ -378,11 +393,25 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <label class="check"><input type="checkbox" id="tpOn">Mostrar o perfil do terreno por cima dos edifícios</label>
     <div class="field"><label for="tpW">Linha sobreposta</label><div class="ctl"><input type="number" id="tpW" min="0.1" max="12" step="0.1" aria-label="Espessura da linha do perfil sobreposta"><input type="color" id="tpC" aria-label="Cor da linha do perfil sobreposta"><select id="tpD" aria-label="Tipo da linha do perfil sobreposta"><option value="dash">Tracejada</option><option value="dot">Pontilhada</option><option value="dashdot">Traço-ponto</option><option value="solid">Contínua</option></select></div></div>
     <p class="hint">O perfil segue o relevo (elementos com patch do Giraffe); sem relevo, usa o plano do terreno. A profundidade conta a partir do ponto mais baixo do perfil.</p>
-    <h2>Arestas ocultas</h2>
-    <label class="check"><input type="checkbox" id="hidOn">Mostrar as arestas escondidas dos volumes (tracejadas)</label>
-    <div class="field"><label for="hidW">Linha</label><div class="ctl"><input type="color" id="hidC" aria-label="Cor das arestas ocultas"><input type="number" id="hidW" min="0" max="12" step="0.1" aria-label="Espessura das arestas ocultas"><select id="hidDash" aria-label="Traço das arestas ocultas"><option value="dash">Tracejado</option><option value="dot">Pontilhado</option><option value="dashdot">Traço-ponto</option><option value="solid">Contínuo</option></select></div></div>
-    <p class="hint">Vale para todos os layers; cada layer pode mostrar, esconder ou ter cor e espessura próprias (Layers, abaixo).</p>
+    <h2>Corte do solo</h2>
+    <label class="check"><input type="checkbox" id="soilOn">Mostrar o solo cortado na área do modelo (efeito maquete)</label>
+    <div class="field"><label for="soilDepth">Profundidade (m)</label><div class="ctl"><input type="range" id="soilDepth" min="1" max="40" step="0.5"><input type="number" id="soilDepthN" min="0.5" max="200" step="0.5" aria-label="Profundidade do corte do solo"></div></div>
+    <div class="field"><label for="soilColor">Cores</label><div class="ctl"><input type="color" id="soilColor" aria-label="Cor do solo"><input type="color" id="soilLine" aria-label="Cor da linha do corte"></div></div>
+    <p class="hint">Precisa de uma Área do modelo com limite (aba Conteúdo). As camadas e o mapa base já são cortados nesse limite.</p>
 
+    <div class="grp" role="heading" aria-level="2">Ambiente</div>
+    <h2>Fundo e terreno</h2>
+    <div class="field"><label for="bg">Fundo</label><div class="ctl"><input type="color" id="bg" aria-label="Cor de fundo"><label class="check" style="flex:1"><input type="checkbox" id="bgT">Transparente</label></div></div>
+    <div class="field"><label for="groundFill">Terreno</label><div class="ctl"><input type="color" id="groundFill" aria-label="Cor do plano do terreno"><label class="check" style="flex:1"><input type="checkbox" id="ground">Plano na área</label></div></div>
+    <div class="field"><label for="rasterOp">Imagem do mapa</label><div class="ctl"><input type="range" id="rasterOp" min="0" max="1" step="0.05"><input type="number" id="rasterOpN" min="0" max="1" step="0.05" aria-label="Opacidade da imagem do mapa"></div></div>
+    <label class="check"><input type="checkbox" id="drapeRoofs">Aplicar a imagem também nas coberturas</label>
+    <label class="check"><input type="checkbox" id="north">Indicação de norte</label>
+    <div id="northBox">
+      <div class="field"><label for="northStyle">Símbolo</label><div class="ctl"><select id="northStyle"></select></div></div>
+      <div class="field"><label for="northSize">Tamanho</label><div class="ctl"><input type="range" id="northSize" min="24" max="200" step="2"><input type="number" id="northSizeN" min="16" max="400" step="2" aria-label="Tamanho do norte"></div></div>
+      <div class="field"><label for="northC1">Cores</label><div class="ctl"><input type="color" id="northC1" aria-label="Cor principal do norte"><input type="color" id="northC2" aria-label="Cor secundária do norte"><label class="check" style="flex:1"><input type="checkbox" id="northLabel">Letra N</label></div></div>
+      <div class="field"><label for="northPos">Posição</label><div class="ctl"><select id="northPos"><option value="br">Inferior direito</option><option value="tr">Superior direito</option><option value="bl">Inferior esquerdo</option><option value="tl">Superior esquerdo</option></select></div></div>
+    </div>
     <h2>Sombra projetada</h2>
     <label class="check"><input type="checkbox" id="shOn">Mostrar sombra projetada</label>
     <div id="shBox">
@@ -397,24 +426,7 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
       <div class="list" id="shLayers"></div>
     </div>
 
-    <h2>Fundo e terreno</h2>
-    <div class="field"><label for="bg">Fundo</label><div class="ctl"><input type="color" id="bg" aria-label="Cor de fundo"><label class="check" style="flex:1"><input type="checkbox" id="bgT">Transparente</label></div></div>
-    <div class="field"><label for="groundFill">Terreno</label><div class="ctl"><input type="color" id="groundFill" aria-label="Cor do plano do terreno"><label class="check" style="flex:1"><input type="checkbox" id="ground">Plano na área</label></div></div>
-    <div class="field"><label for="rasterOp">Imagem do mapa</label><div class="ctl"><input type="range" id="rasterOp" min="0" max="1" step="0.05"><input type="number" id="rasterOpN" min="0" max="1" step="0.05" aria-label="Opacidade da imagem do mapa"></div></div>
-    <label class="check"><input type="checkbox" id="drapeRoofs">Aplicar a imagem também nas coberturas</label>
-    <label class="check"><input type="checkbox" id="north">Indicação de norte</label>
-    <div id="northBox">
-      <div class="field"><label for="northStyle">Símbolo</label><div class="ctl"><select id="northStyle"></select></div></div>
-      <div class="field"><label for="northSize">Tamanho</label><div class="ctl"><input type="range" id="northSize" min="24" max="200" step="2"><input type="number" id="northSizeN" min="16" max="400" step="2" aria-label="Tamanho do norte"></div></div>
-      <div class="field"><label for="northC1">Cores</label><div class="ctl"><input type="color" id="northC1" aria-label="Cor principal do norte"><input type="color" id="northC2" aria-label="Cor secundária do norte"><label class="check" style="flex:1"><input type="checkbox" id="northLabel">Letra N</label></div></div>
-      <div class="field"><label for="northPos">Posição</label><div class="ctl"><select id="northPos"><option value="br">Inferior direito</option><option value="tr">Superior direito</option><option value="bl">Inferior esquerdo</option><option value="tl">Superior esquerdo</option></select></div></div>
-    </div>
-    <h2>Corte do solo</h2>
-    <label class="check"><input type="checkbox" id="soilOn">Mostrar o solo cortado na área do modelo (efeito maquete)</label>
-    <div class="field"><label for="soilDepth">Profundidade (m)</label><div class="ctl"><input type="range" id="soilDepth" min="1" max="40" step="0.5"><input type="number" id="soilDepthN" min="0.5" max="200" step="0.5" aria-label="Profundidade do corte do solo"></div></div>
-    <div class="field"><label for="soilColor">Cores</label><div class="ctl"><input type="color" id="soilColor" aria-label="Cor do solo"><input type="color" id="soilLine" aria-label="Cor da linha do corte"></div></div>
-    <p class="hint">Precisa de uma Área do modelo com limite (aba Conteúdo). As camadas e o mapa base já são cortados nesse limite.</p>
-
+    <div class="grp" role="heading" aria-level="2">Por layer</div>
     <h2>Layers</h2>
     <p class="hint" id="styleHint"></p>
     <div class="field"><label for="styleSearch">Buscar</label><div class="ctl"><input type="search" id="styleSearch" placeholder="Nome do layer" autocomplete="off"></div></div>
@@ -425,6 +437,7 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
 
   <!-- EXPORTAR -->
   <section class="panel" id="p-export" role="tabpanel" aria-labelledby="tab-export" hidden>
+    <div class="grp" role="heading" aria-level="2">Saída</div>
     <h2>Arquivo</h2>
     <div class="field"><label for="pngW">Largura PNG</label><div class="ctl">
       <select id="pngW"><option value="1920">1920 px</option><option value="3840" selected>3840 px</option><option value="5760">5760 px</option><option value="7680">7680 px</option></select></div></div>
@@ -439,6 +452,7 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <p class="hint save-status" id="pubStatus" aria-live="polite"></p>
     <h2>Estilo</h2>
     <div class="row"><button id="btnExportStyle">Exportar configuração</button><button id="btnImportStyle">Importar</button><input type="file" id="fileStyle" accept="application/json" hidden></div>
+    <div class="grp" role="heading" aria-level="2">Suporte</div>
     <h2>Diagnóstico</h2>
     <div class="log" id="log" role="log" aria-live="polite"></div>
     <div class="row"><button id="btnCopyDiag">Copiar diagnóstico</button><button id="btnVecRetry">Testar leitura por área</button></div>
@@ -448,14 +462,16 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V65 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V66 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V65 */
+/* KV Axonometria — Beta V66 */
+/* V66: painéis organizados em grupos por tema (faixa de grupo), títulos de seção mais fortes com separador; seções reordenadas por tema.
+   V65 (anterior): */
 /* V65: linha de corte num layer próprio do Giraffe ('KV Axonometria · Corte', visível); relevo do mapa base tem prioridade no perfil
    quando o layer está ligado; diagnóstico do perfil do corte (fonte, trechos, cotas).
    V64 (anterior): */
@@ -596,7 +612,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V65';
+const VERSION = 'V66';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
