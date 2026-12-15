@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V76</title>
+<title>KV Axonometria — Beta V78</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -81,6 +81,8 @@ input[type=color]{width:48px;height:48px;padding:6px;border:1px solid var(--md-s
 .anntbl{border:1px solid var(--md-sys-color-outline-variant);margin:6px 0;max-height:420px;overflow:auto}
 .annrow{display:grid;grid-template-columns:30px 34px 40px 52px minmax(0,1fr) minmax(0,1.1fr);align-items:center;gap:4px;min-height:40px;border-bottom:1px solid var(--md-sys-color-outline-variant);padding:0 4px}
 .annhead{position:sticky;top:0;z-index:1;background:var(--md-sys-color-surface-container-high);font-size:11px;font-weight:700;min-height:44px}
+.annhead .annhc{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px}
+.annhead .annhc input{width:18px;height:18px;margin:0;accent-color:var(--md-sys-color-primary)}
 .annhead select{width:100%;font-size:11px;min-height:36px;padding:0 2px}
 .annrow input[type=checkbox],.annrow input[type=radio]{width:18px;height:18px;margin:0 auto;display:block;accent-color:var(--md-sys-color-primary)}
 .annrow input[type=text]{width:100%;min-width:0;min-height:32px;font-size:12px;padding:0 4px}
@@ -378,10 +380,13 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
       <div class="field"><label for="annAdjSide">Lados neste conjunto</label><div class="ctl"><select id="annAdjSide"><option value="">Automático</option><option value="normal">Como no item 1</option><option value="flip">Espelhado (esquerda ↔ direita)</option></select></div></div>
       <div class="field"><label for="annAdjOff">Afastar mais (px)</label><div class="ctl"><input type="number" id="annAdjOff" step="1" placeholder="0"></div></div>
       <div class="row"><button id="btnAnnUnhide">Mostrar itens apagados e voltar posições</button></div>
+      <p class="hint">Quina de referência (vistas axonométricas): por padrão é a quina mais externa de cada lado. Para escolher outra, clique no botão e depois na quina do edifício.</p>
+      <div class="row"><button id="btnAnnCornerL">Escolher quina esquerda</button><button id="btnAnnCornerR">Escolher quina direita</button></div>
+      <div class="row"><button id="btnAnnCornerAuto">Quinas automáticas</button></div>
       <div class="anntbl" role="table" aria-label="Pavimentos do conjunto">
         <div class="annrow annhead" role="row">
-          <span role="columnheader" title="Selecionar para editar em grupo">Sel.</span>
-          <span role="columnheader" title="Mostrar a cota de nível">Nível</span>
+          <span role="columnheader" class="annhc"><input type="checkbox" id="annSelAllCk" aria-label="Selecionar ou desmarcar todos os pavimentos"><span aria-hidden="true">Sel.</span></span>
+          <span role="columnheader" class="annhc"><input type="checkbox" id="annLvAllCk" aria-label="Cota de nível em todos ou em nenhum pavimento"><span aria-hidden="true">Nível</span></span>
           <span role="columnheader" title="Térreo do conjunto">Térreo</span>
           <span role="columnheader">Cota</span>
           <span role="columnheader"><label class="sr-only" for="annNumPre">Padrão do número</label><select id="annNumPre"><option value="{n}º Pavto.">Nº: 1º Pavto.</option><option value="{n}º Pav.">Nº: 1º Pav.</option><option value="{n}º">Nº: 1º</option><option value="{n}">Nº: 1</option><option value="Pav. {n}">Nº: Pav. 1</option><option value="P{n}">Nº: P1</option><option value="custom">Nº: personalizado</option></select></span>
@@ -430,7 +435,7 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
       <div class="field"><label for="annGap">Distância entre linhas de cota (px)</label><div class="ctl"><input type="number" id="annGap" min="4" max="200" step="1"></div></div>
       <div class="field"><label for="annDec">Casas decimais</label><div class="ctl"><select id="annDec"><option value="2">2</option><option value="1">1</option><option value="0">0</option></select></div></div>
     </div>
-    <p class="hint">As cotas aparecem nas vistas em Elevação (projeção ortogonal, elevação 0°) e são publicadas no KV Pranchas num grupo próprio ("Cotas"). Pisos vêm do piso a piso / nº de pavimentos de cada volume e das lajes empilhadas.</p>
+    <p class="hint">As cotas aparecem nas vistas em Elevação e nas axonométricas/isométricas (não em planta) e são publicadas no KV Pranchas num grupo próprio ("Cotas"). Pisos vêm do piso a piso / nº de pavimentos de cada volume e das lajes empilhadas.</p>
     </section>
 
   <!-- CONTEÚDO -->
@@ -587,14 +592,20 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V76 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V78 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V76 */
+/* KV Axonometria — Beta V78 */
+/* V78: Tabela de pavimentos — caixas no cabeçalho de "Sel." e "Nível" para marcar/desmarcar todos (com estado parcial).
+   V77 (anterior): */
+/* V77: Cotas também nas vistas axonométricas/isométricas — cada lado se apoia numa quina do edifício (automática: a mais
+   externa na tela; ou escolhida clicando na quina), níveis medidos na quina, nº/nome horizontais e textos das cotas
+   lineares verticais. Pontos personalizados em axonometria só com encaixe.
+   V76 (anterior): */
 /* V76: Ferramenta "Selecionar, mover e apagar" no desenho — clicar numa cota seleciona; arrastar (ou setas) move na
    horizontal cada informação do conjunto (cadeia, total, níveis, nº/nome, título) e os pontos personalizados; Delete apaga.
    Cota de nível de ponto usa a referência (térreo / cota do mar) do conjunto onde está. Círculo da cota linear menor.
@@ -773,7 +784,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V76';
+const VERSION = 'V78';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1600,13 +1611,18 @@ function annBuild(o) {
     if (!set.mem.length) { info.push(`${set.name}: nenhum volume visível`); continue; }
     const fl = annFloors(a, set); const lv = fl.lv; if (lv.length < 2) continue;
     let mnX = Infinity, mxX = -Infinity; for (const it of set.core || set.mem) { const [m, M] = X(it); mnX = Math.min(mnX, m); mxX = Math.max(mxX, M); }
-    const p0 = set.mem[0].poly[0][0]; const Y = (z) => V.P(p0[0], p0[1], z)[1] * sc + oy;
+    // quinas de referência: em elevação são os extremos; em axonometria, a quina mais externa de cada lado (ou a escolhida)
+    const core = set.core || set.mem; const vtx = []; for (const it of core) for (const r of it.poly) for (const p of r) { const q = V.P(p[0], p[1], 0); vtx.push({ p, x: q[0] * sc + ox, y: q[1] * sc + oy }); }
+    const pickC = (sd) => { const man = adj.corner?.[sd]; if (Array.isArray(man) && man.length >= 2) return man; let b = null; for (const v of vtx) { if (!b) { b = v; continue; } const better = sd === 'right' ? v.x > b.x + 0.5 : v.x < b.x - 0.5; if (better || (Math.abs(v.x - b.x) <= 0.5 && v.y > b.y)) b = v; } return b ? b.p : core[0].poly[0][0]; };
+    const CN = { left: pickC('left'), right: pickC('right') }; const bbs = core.map((it) => itemBBox(it)); const cP = [(Math.min(...bbs.map((b) => b.minx)) + Math.max(...bbs.map((b) => b.maxx))) / 2, (Math.min(...bbs.map((b) => b.miny)) + Math.max(...bbs.map((b) => b.maxy))) / 2];
+    const xOfPt = (pt) => V.P(pt[0], pt[1], 0)[0] * sc + ox; const Yp = (pt) => (z) => V.P(pt[0], pt[1], z)[1] * sc + oy;
+    const YS = { left: Yp(CN.left), right: Yp(CN.right), mid: Yp(V.elev ? core[0].poly[0][0] : cP) }; const Y = YS.mid;
     const mir = adj.side === 'flip' ? true : adj.side === 'normal' ? false : set.mirror;
     const P = (el) => { if (adj.hid?.[el]) return 'off'; const p = a.pos[el] || 'off'; return mir && p === 'left' ? 'right' : mir && p === 'right' ? 'left' : p; };
-    const iTop = lv.length - 1, iT = fl.t; const cx = (mnX + mxX) / 2; const zk = (z) => set.id + '|' + z.toFixed(2);
+    const iTop = lv.length - 1, iT = fl.t; const cx = V.elev ? (mnX + mxX) / 2 : xOfPt(cP); const zk = (z) => set.id + '|' + z.toFixed(2);
     // posições: em cada lado, de dentro para fora: cadeia, total, níveis, textos
     const XS = {}; const SIDE = {};
-    for (const sd of ['left', 'right']) { const sg = sd === 'right' ? 1 : -1; const edge = sd === 'right' ? mxX : mnX; let x = edge + sg * (off + (+adj.off || 0)); const used = [];
+    for (const sd of ['left', 'right']) { const sg = sd === 'right' ? 1 : -1; const edge = V.elev && !adj.corner?.[sd] ? (sd === 'right' ? mxX : mnX) : xOfPt(CN[sd]); let x = edge + sg * (off + (+adj.off || 0)); const used = [];
       for (const el of ['chain', 'total', 'lvl']) if (P(el) === sd) { XS[el] = x; used.push(el); x += sg * (el === 'lvl' ? lvW : gap); }
       SIDE[sd] = { sg, edge, used, txt: used.length && used[used.length - 1] !== 'lvl' ? x - sg * gap + sg * off : x }; }
     // textos dos pavimentos (antes da arrumação, para saber a largura)
@@ -1623,22 +1639,23 @@ function annBuild(o) {
       if (!dimsMid && it.length === 2) { /* nº e nome separados no meio: um de cada lado do eixo */ MID[it[0][0]] = { x: cx - gm / 2, anc: 'end' }; MID[it[1][0]] = { x: cx + gm / 2, anc: 'start' }; } }
     for (const el of ['chain', 'total', 'lvl']) if (XS[el] != null) XS[el] += DX(el);
     const LB = {}; const lbAdd = (k, x0, x1, y0, y1) => { const b = LB[k]; if (!b) LB[k] = { x0, x1, y0, y1 }; else { b.x0 = Math.min(b.x0, x0); b.x1 = Math.max(b.x1, x1); b.y0 = Math.min(b.y0, y0); b.y1 = Math.max(b.y1, y1); } };
-    const sgOf = (el) => (P(el) === 'left' ? -1 : 1);
+    const sgOf = (el) => (P(el) === 'left' ? -1 : 1); const YF = (el) => YS[P(el)] || YS.mid;
     const showLv = (i) => annLvShown(a, zk(lv[i]), i, iT, iTop);
     let g = '';
+    const Yc = YF('chain'), Yt = YF('total'), Yl = YF('lvl');
     // linhas de chamada (do edifício até a linha mais externa de cada lado)
     for (const sd of ['left', 'right']) { const Sd = SIDE[sd]; if (!Sd.used.length) continue; const { sg, edge } = Sd;
       lv.forEach((z, i) => { let reach = null; const far = (x) => { if (reach == null || sg * x > sg * reach) reach = x; };
         if (Sd.used.includes('chain')) far(XS.chain + sg * ov); if (Sd.used.includes('total') && (i === iT || i === iTop)) far(XS.total + sg * ov); if (Sd.used.includes('lvl') && showLv(i)) far(XS.lvl);
-        if (reach != null && Math.abs(reach - edge) > 3) { ANN_AK = [zk(z), 'chain']; g += ln(edge + sg * 2, Y(z), reach, Y(z), lw * 0.6, ' stroke-opacity="0.7"'); } }); }
-    if (P('chain') !== 'off') { const x = XS.chain, sg = sgOf('chain'); ANN_AK = [set.id + '|chain', 'chain']; g += vln(x, Y(lv[0]), Y(lv[iTop])); lv.forEach((z) => { ANN_AK = [zk(z), 'chain']; g += tick(x, Y(z)); });
-      for (let i = 0; i < iTop; i++) { ANN_AK = [zk(lv[i]), 'chain']; const ya = Y(lv[i]), yb = Y(lv[i + 1]); const h = Math.abs(ya - yb); const s = annNum(lv[i + 1] - lv[i], dec); let fz = fs; const need = s.length * fs * 0.56 + 2; if (h < need) fz = Math.max(fs * 0.55, ((h - 2) / (s.length * 0.56)));
+        if (reach != null && Math.abs(reach - edge) > 3) { ANN_AK = [zk(z), 'chain']; g += ln(edge + sg * 2, YS[sd](z), reach, YS[sd](z), lw * 0.6, ' stroke-opacity="0.7"'); } }); }
+    if (P('chain') !== 'off') { const x = XS.chain, sg = sgOf('chain'); ANN_AK = [set.id + '|chain', 'chain']; g += vln(x, Yc(lv[0]), Yc(lv[iTop])); lv.forEach((z) => { ANN_AK = [zk(z), 'chain']; g += tick(x, Yc(z)); });
+      for (let i = 0; i < iTop; i++) { ANN_AK = [zk(lv[i]), 'chain']; const ya = Yc(lv[i]), yb = Yc(lv[i + 1]); const h = Math.abs(ya - yb); const s = annNum(lv[i + 1] - lv[i], dec); let fz = fs; const need = s.length * fs * 0.56 + 2; if (h < need) fz = Math.max(fs * 0.55, ((h - 2) / (s.length * 0.56)));
         g += tx(sg > 0 ? x - 3 : x + 3 + fz * 0.75, (ya + yb) / 2, s, 'middle', true, false, fz); } }
-    if (P('total') !== 'off' && iTop > iT) { const x = XS.total, sg = sgOf('total'); ANN_AK = [set.id + '|total', 'total']; const ya = Y(lv[iT]), yb = Y(lv[iTop]); g += vln(x, ya, yb) + tick(x, ya) + tick(x, yb); g += tx(sg > 0 ? x - 3 : x + 3 + fs * 0.75, (ya + yb) / 2, annNum(lv[iTop] - lv[iT], dec), 'middle', true); }
-    if (P('lvl') !== 'off') { const x = XS.lvl, sg = P('lvl') === 'left' ? -1 : 1; lv.forEach((z, i) => { if (!showLv(i)) return; ANN_AK = [zk(z), 'level']; const y = Y(z); g += lvSym(x, y, sg, annLvStr(a, fl, z, dec)); }); }
+    if (P('total') !== 'off' && iTop > iT) { const x = XS.total, sg = sgOf('total'); ANN_AK = [set.id + '|total', 'total']; const ya = Yt(lv[iT]), yb = Yt(lv[iTop]); g += vln(x, ya, yb) + tick(x, ya) + tick(x, yb); g += tx(sg > 0 ? x - 3 : x + 3 + fs * 0.75, (ya + yb) / 2, annNum(lv[iTop] - lv[iT], dec), 'middle', true); }
+    if (P('lvl') !== 'off') { const x = XS.lvl, sg = P('lvl') === 'left' ? -1 : 1; lv.forEach((z, i) => { if (!showLv(i)) return; ANN_AK = [zk(z), 'level']; const y = Yl(z); g += lvSym(x, y, sg, annLvStr(a, fl, z, dec)); }); }
     // nº e nome dos pavimentos: juntos se estiverem na mesma posição
     const rows = [];
-    const place = (pos, s, f, ya, yb, col, mk) => { if (pos === 'off' || !s) return; if (Math.abs(ya - yb) < fs * 0.9) return; const ny = (ya + yb) / 2 + fs * 0.35; let nx, anc;
+    const place = (pos, s, f, ya, yb, col, mk) => { if (pos === 'off' || !s) return; { const Yq = YS[pos] || YS.mid; ya = Yq(f.z0); yb = Yq(f.z1); } if (Math.abs(ya - yb) < fs * 0.9) return; const ny = (ya + yb) / 2 + fs * 0.35; let nx, anc;
       if (pos === 'mid') { const m = MID[mk] || { x: cx, anc: 'middle' }; nx = m.x; anc = m.anc; } else { const Sd = SIDE[pos]; nx = Sd.used.length ? Sd.txt : Sd.edge + Sd.sg * off; anc = pos === 'right' ? 'start' : 'end'; }
       nx += DX(mk);
       ANN_AK = [f.key, 'name']; TCOL = col || null; g += tx(nx, ny, s, anc); TCOL = null; if (!S._pubRect) { const w = s.length * fs * 0.55; const x0 = anc === 'end' ? nx - w : anc === 'middle' ? nx - w / 2 : nx; S._annNameHits.push({ key: f.key, set: set.id, x0, x1: x0 + w, y0: ny - fs * 0.85, y1: ny + fs * 0.2 }); lbAdd(mk, x0, x0 + w, ny - fs * 0.85, ny + fs * 0.2); } };
@@ -1653,9 +1670,9 @@ function annBuild(o) {
     rows.push({ i: iTop, top: true, z0: lv[iTop], key: zk(lv[iTop]), lvl: showLv(iTop) });
     const pt = P('title'); if (pt !== 'off') { ANN_AK = [set.id + '|title', 'title']; const ty = Y(lv[iTop]) - fs * 0.9 - (P('lvl') === 'mid' && showLv(iTop) ? fs * 2.6 : 0); const tX = (pt === 'mid' ? cx : pt === 'left' ? mnX : mxX) + DX('title'); const tA = pt === 'mid' ? 'middle' : pt === 'left' ? 'start' : 'end'; g += tx(tX, ty, set.name, tA, false, true, fs * 1.15);
       { const w = set.name.length * fs * 1.15 * 0.58; const x0 = tA === 'end' ? tX - w : tA === 'middle' ? tX - w / 2 : tX; HIT({ t: 'set', set: set.id, el: 'title', nm: `${set.name} · nome do conjunto`, x0, x1: x0 + w, y0: ty - fs * 1.1, y1: ty + fs * 0.2 }); } }
-    if (P('chain') !== 'off') HIT({ t: 'set', set: set.id, el: 'chain', nm: `${set.name} · cadeia piso a piso`, x0: XS.chain - fs - 2, x1: XS.chain + 5, y0: Y(lv[iTop]) - ov, y1: Y(lv[0]) + ov });
-    if (P('total') !== 'off' && iTop > iT) HIT({ t: 'set', set: set.id, el: 'total', nm: `${set.name} · altura total`, x0: XS.total - fs - 2, x1: XS.total + 5, y0: Y(lv[iTop]) - ov, y1: Y(lv[iT]) + ov });
-    if (P('lvl') !== 'off') { const ys = lv.map((z, i) => (showLv(i) ? Y(z) : null)).filter((v) => v != null); if (ys.length) { const sgl = P('lvl') === 'left' ? -1 : 1; const xa = XS.lvl - sgl * fs * 0.8, xb = XS.lvl + sgl * lvW; HIT({ t: 'set', set: set.id, el: 'lvl', nm: `${set.name} · cotas de nível`, x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: Math.min(...ys) - fs * 2.4, y1: Math.max(...ys) + 2 }); } }
+    if (P('chain') !== 'off') HIT({ t: 'set', set: set.id, el: 'chain', nm: `${set.name} · cadeia piso a piso`, x0: XS.chain - fs - 2, x1: XS.chain + 5, y0: Yc(lv[iTop]) - ov, y1: Yc(lv[0]) + ov });
+    if (P('total') !== 'off' && iTop > iT) HIT({ t: 'set', set: set.id, el: 'total', nm: `${set.name} · altura total`, x0: XS.total - fs - 2, x1: XS.total + 5, y0: Yt(lv[iTop]) - ov, y1: Yt(lv[iT]) + ov });
+    if (P('lvl') !== 'off') { const ys = lv.map((z, i) => (showLv(i) ? Yl(z) : null)).filter((v) => v != null); if (ys.length) { const sgl = P('lvl') === 'left' ? -1 : 1; const xa = XS.lvl - sgl * fs * 0.8, xb = XS.lvl + sgl * lvW; HIT({ t: 'set', set: set.id, el: 'lvl', nm: `${set.name} · cotas de nível`, x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: Math.min(...ys) - fs * 2.4, y1: Math.max(...ys) + 2 }); } }
     for (const [k, b] of Object.entries(LB)) HIT({ t: 'set', set: set.id, el: k, nm: `${set.name} · ${k === 'lab' ? 'nº e nome dos pavimentos' : k === 'num' ? 'nº dos pavimentos' : 'nome dos pavimentos'}`, ...b });
     ANN_AK = null;
     const entry = { id: set.id, name: set.name, user: set.user, mnX, mxX, ids: [...new Set(set.mem.map((m) => String(m.id)))], n: set.mem.length, floors: rows, absOk: fl.absOk, zT: fl.zT, t: iT, lv, own: fl.own, fl };
@@ -1735,7 +1752,7 @@ function annCollectSnap(V, sc, ox, oy, prisms, tcProfile) { // candidatos a enca
   for (const it of prisms) { if (pts.length > 40000) break; const zs = [it.z0, it.z1]; if (it.fstep > 0 && it.lv < 120) for (let k = 1; k < it.lv; k++) zs.push(it.z0 + k * it.fstep);
     for (const r of it.poly) for (const p of r) for (const z of zs) sp(p[0], p[1], z, 'vol'); }
   for (const [P, Q] of tcProfile || []) { const a = V.P(P[0], P[1], P[2]), b = V.P(Q[0], Q[1], Q[2]); segs.push({ a: [a[0] * sc + ox, a[1] * sc + oy], b: [b[0] * sc + ox, b[1] * sc + oy], P, Q }); sp(P[0], P[1], P[2], 'terr'); }
-  S._annSnap = { pts, segs, sc, ox, oy, rx: V.rx, ry: V.ry };
+  S._annSnap = { pts, segs, sc, ox, oy, rx: V.rx, ry: V.ry, elev: V.elev };
 }
 function annSnapAt(p) {
   const Sn = S._annSnap; if (!Sn) return null; const tol = 12 * pxUnit(); let best = null, bd = tol;
@@ -1744,9 +1761,10 @@ function annSnapAt(p) {
   for (const s of Sn.segs) { const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1]; const L2 = dx * dx + dy * dy; if (!L2) continue; const t = Math.max(0, Math.min(1, ((p.x - s.a[0]) * dx + (p.y - s.a[1]) * dy) / L2)); const x = s.a[0] + dx * t, y = s.a[1] + dy * t; const d = Math.hypot(x - p.x, y - p.y);
     if (d < bd) { bd = d; best = { x, y, p: s.P.map((v, i) => v + (s.Q[i] - v) * t), k: 'terr', snap: true }; } }
   if (best) return best;
+  if (!Sn.elev) return null; // em axonometria o ponto livre não tem profundidade: só com encaixe
   const X = (p.x - Sn.ox) / Sn.sc, z = -(p.y - Sn.oy) / Sn.sc; return { x: p.x, y: p.y, p: [X * Sn.rx, X * Sn.ry, z], k: 'free', snap: false };
 }
-const ANN_PLACE_TXT = { lv: 'Clique no ponto da cota de nível.', dv: ['Clique no 1º ponto.', 'Clique no 2º ponto.', 'Clique onde fica a linha de cota.'], dh: ['Clique no 1º ponto.', 'Clique no 2º ponto.', 'Clique onde fica a linha de cota.'], pick: 'Clique nos nomes de pavimento para marcar/desmarcar. Esc encerra.', edit: 'Clique numa cota para selecionar. Arraste para os lados (ou use as setas) para mover; Delete apaga; Esc sai.' };
+const ANN_PLACE_TXT = { lv: 'Clique no ponto da cota de nível.', dv: ['Clique no 1º ponto.', 'Clique no 2º ponto.', 'Clique onde fica a linha de cota.'], dh: ['Clique no 1º ponto.', 'Clique no 2º ponto.', 'Clique onde fica a linha de cota.'], pick: 'Clique nos nomes de pavimento para marcar/desmarcar. Esc encerra.', corner: 'Clique na quina do edifício que serve de referência (círculo azul).', edit: 'Clique numa cota para selecionar. Arraste para os lados (ou use as setas) para mover; Delete apaga; Esc sai.' };
 function annPlaceMsg(quiet) { const P = S.annPlace; const el = document.getElementById('annPlaceInfo'); const t = !P ? '' : Array.isArray(ANN_PLACE_TXT[P.t]) ? ANN_PLACE_TXT[P.t][P.pts.length] : ANN_PLACE_TXT[P.t]; if (el) el.textContent = t; $$('#btnAnnLv,#btnAnnDv,#btnAnnDh,#btnAnnPick,#btnAnnEdit,#btnAnnEdit2').forEach((b) => b.setAttribute('aria-pressed', String(!!P && ({ lv: ['btnAnnLv'], dv: ['btnAnnDv'], dh: ['btnAnnDh'], pick: ['btnAnnPick'], edit: ['btnAnnEdit', 'btnAnnEdit2'] }[P.t] || []).includes(b.id)))); if (t && !quiet) toast(t); }
 
 /* ---- V76: selecionar, mover (horizontal) e apagar cotas no desenho ---- */
@@ -1767,8 +1785,9 @@ function annEditDelete() { const s = S._annEdit; if (!s) return; const a = annS(
   S._annEdit = null; annEditInfo(); annCommit(true); drawOverlay(); }
 function annEditReset() { const s = S._annEdit; if (!s) return; const a = annS(); if (s.t === 'mark') { const m = a.marks.find((x) => x.id === s.id); if (m && m.t === 'lv') m.dx = 0; } else if (a.adj?.[s.set]?.dx) delete a.adj[s.set].dx[s.el]; annCommit(false); drawOverlay(); }
 function annEditNudge(dxPx) { const s = S._annEdit; if (!s) return; annEditApply(s, annEditBase(s), dxPx, 0); render(); persist(); drawOverlay(); }
+function annCornerStart(side) { const set = annCurSet(); if (!set) { toast('Escolha um conjunto no item 4.'); return; } annPlaceStart('corner'); if (S.annPlace) S.annPlace.side = side; }
 function annPlaceStart(t) {
-  const a = annS(); if (!makeView(S.view).elev) { toast('Mude a projeção para Elevação para cotar.'); return; }
+  const a = annS(); const Vw = makeView(S.view); if (Vw.plan) { toast('Em planta não há cotas: use Elevação ou uma vista axonométrica.'); return; } if (t === 'dh' && !Vw.elev) { toast('Cota horizontal entre pontos só em Elevação.'); return; }
   if (!a.on) { a.on = true; annSyncUI(); render(); }
   if (S.annPlace?.t === t) { annPlaceStop(); return; } S.annPlace = { t, pts: [] }; $('#stage').dataset.annplace = '1'; annPlaceMsg(); drawOverlay();
 }
@@ -1777,7 +1796,8 @@ function annPlaceClick(p) {
   const P = S.annPlace; const a = annS(); const id = 'm' + Date.now().toString(36);
   if (P.t === 'edit') { annEditDown(p); return; }
   if (P.t === 'pick') { const h = S._annNameHits.find((r) => p.x >= r.x0 - 2 && p.x <= r.x1 + 2 && p.y >= r.y0 - 2 && p.y <= r.y1 + 2); if (!h) return; if (S._annSel.has(h.key)) S._annSel.delete(h.key); else S._annSel.add(h.key); if (a._pick !== h.set) { a._pick = h.set; } annListUI(true); drawOverlay(); return; }
-  const s = annSnapAt(p); if (!s) return;
+  if (P.t === 'corner') { const s = annSnapAt(p); if (!s?.snap || s.k !== 'vol') { toast('Clique numa quina do edifício (círculo azul).'); return; } const set = annCurSet(); if (!set) return; a.adj = a.adj || {}; const j = (a.adj[set.id] = a.adj[set.id] || {}); j.corner = j.corner || {}; j.corner[P.side] = [+s.p[0].toFixed(3), +s.p[1].toFixed(3)]; annPlaceStop(); annCommit(true); toast(`Quina ${P.side === 'left' ? 'esquerda' : 'direita'} de ${set.name} definida.`); return; }
+  const s = annSnapAt(p); if (!s) { if (S._annSnap && !S._annSnap.elev) toast('Em axonometria, clique numa quina ou topo (círculo azul).'); return; }
   if (P.t === 'lv') { a.marks.push({ id, t: 'lv', p: s.p.map((v) => +v.toFixed(3)), k: s.k, side: 'r', txt: '' }); annPlaceStop(); annCommit(true); toast('Cota de nível criada.'); return; }
   if (P.pts.length < 2) { P.pts.push(s); annPlaceMsg(); drawOverlay(); return; }
   const Sn = S._annSnap; const dir = P.t === 'dh' ? 'h' : 'v'; const pos = dir === 'h' ? +(-(p.y - Sn.oy) / Sn.sc).toFixed(3) : +((p.x - Sn.ox) / Sn.sc).toFixed(3);
@@ -1812,6 +1832,8 @@ function annBind2() {
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); annEditDelete(); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); annEditNudge((e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 2)); } }, true);
   $('#btnAnnEdit').onclick = () => annPlaceStart('edit'); $('#btnAnnEdit2').onclick = () => annPlaceStart('edit');
+  $('#btnAnnCornerL').onclick = () => annCornerStart('left'); $('#btnAnnCornerR').onclick = () => annCornerStart('right');
+  $('#btnAnnCornerAuto').onclick = () => { const s = annCurSet(); if (!s) return; const A = annS(); if (A.adj?.[s.id]) delete A.adj[s.id].corner; annCommit(true); toast('Quinas automáticas.'); };
   $('#btnAnnDelSel').onclick = () => annEditDelete(); $('#btnAnnDxReset').onclick = () => annEditReset();
   $('#btnAnnUnhide').onclick = () => { const s = annCurSet(); if (!s) return; const A = annS(); if (A.adj?.[s.id]) { delete A.adj[s.id].hid; delete A.adj[s.id].dx; } annCommit(true); toast('Itens apagados e posições deste conjunto restaurados.'); };
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.annPlace) { e.preventDefault(); e.stopPropagation(); annPlaceStop(); } }, true);
@@ -1820,7 +1842,7 @@ function annBind2() {
 function annSyncUI() {
   const a = annS(); const V = makeView(S.view);
   $('#annOn').checked = !!a.on; $('#annBox').hidden = !a.on;
-  $('#annInfo').textContent = !a.on ? '' : !V.elev ? 'As cotas aparecem só em vistas em Elevação (Projeção › Elevação, ou "Olhar para o corte").' : S._annInfo || '';
+  $('#annInfo').textContent = !a.on ? '' : V.plan ? 'As cotas não aparecem em planta: use Elevação ou uma vista axonométrica/isométrica.' : S._annInfo || '';
   $('#annPrev').innerHTML = annPreviewSVG(a); $('#annPosTbl').innerHTML = annPosTblHTML(a);
   $('#annSep').value = a.sep ?? ' – '; $('#annLvlWhich').value = a.lvlWhich || 'top';
   $('#annAuto').checked = a.auto !== false; $('#annRef').value = a.ref.mode || 'terrain'; $('#annRefBase').hidden = a.ref.mode !== 'base';
@@ -1848,6 +1870,8 @@ function annListUI(force) {
   const sig = JSON.stringify([cur, L.map((s) => [s.id, s.name, s.t, s.floors.map((f) => [f.key, f.nT, f.uT, f.lvl, f.ovN, f.ovU])]), [...S._annSel]]); if (!force && sig === annListSig) return;
   if (!force && box.contains(document.activeElement)) return; annListSig = sig;
   $('#annPick').innerHTML = L.map((s) => `<option value="${esc(s.id)}"${s.id === cur ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
+  { const hs = $('#annSelAllCk'), hl = $('#annLvAllCk'); const fs2 = set ? set.floors.filter((f) => !f.top) : []; const ns = fs2.filter((f) => S._annSel.has(f.key)).length; const nl = set ? set.floors.filter((f) => f.lvl).length : 0; const nt = set ? set.floors.length : 0;
+    if (hs) { hs.disabled = !set; hs.checked = !!set && ns === fs2.length && ns > 0; hs.indeterminate = ns > 0 && ns < fs2.length; } if (hl) { hl.disabled = !set; hl.checked = !!set && nl === nt && nt > 0; hl.indeterminate = nl > 0 && nl < nt; } }
   if (!set) { box.innerHTML = '<p class="hint">Mostre uma vista em Elevação com cotas ligadas para listar os pavimentos.</p>'; return; }
   const dec = Math.max(0, Math.min(3, +a.dec || 0));
   box.innerHTML = set.floors.slice().reverse().map((f) => { const zs = annLvStr(a, set.fl, f.z0, dec); const lab = f.top ? 'Topo' : f.nT || f.autoN;
@@ -1930,10 +1954,12 @@ function annBind() {
   $('#annSig').onchange = (e) => { const u = e.target.dataset.annsig; if (u == null) return; const A = a(); A.sig = A.sig || {}; const v = e.target.value.trim(); if (v) A.sig[u] = v; else delete A.sig[u]; if (A.useMode !== 'custom') A.useMode = 'custom'; annCommit(true); };
   $('#annPick').onchange = (e) => { a()._pick = e.target.value; S._annSel.clear(); annListUI(true); annAdjUI(); };
   $('#annFloors').onchange = (e) => { const t = e.target; const A = a(); const set = annCurSet();
-    if (t.dataset.annck) { if (t.checked) S._annSel.add(t.dataset.annck); else S._annSel.delete(t.dataset.annck); return; }
+    if (t.dataset.annck) { if (t.checked) S._annSel.add(t.dataset.annck); else S._annSel.delete(t.dataset.annck); annListUI(true); return; }
     if (t.dataset.annlv) { A.lvOn = A.lvOn || {}; A.lvOn[t.dataset.annlv] = t.checked; annCommit(false); annListUI(true); return; }
     if (t.dataset.annter && set) { A.terreo = A.terreo || {}; A.terreo[set.id] = +t.dataset.annter; annCommit(false); annListUI(true); return; }
     const k = t.dataset.anntn || t.dataset.anntu; if (!k) return; const store = t.dataset.anntn ? (A.txtN = A.txtN || {}) : (A.txtU = A.txtU || {}); if (t.value.trim()) store[k] = t.value; else delete store[k]; annCommit(false); annListUI(true); };
+  $('#annSelAllCk').onchange = (e) => { const s = annCurSet(); if (!s) return; if (e.target.checked) s.floors.forEach((f) => { if (!f.top) S._annSel.add(f.key); }); else S._annSel.clear(); annListUI(true); drawOverlay(); };
+  $('#annLvAllCk').onchange = (e) => { const s = annCurSet(); if (!s) return; const A = a(); A.lvOn = A.lvOn || {}; s.floors.forEach((f) => (A.lvOn[f.key] = e.target.checked)); annCommit(false); annListUI(true); };
   $('#btnAnnTerAuto').onclick = () => { const set = annCurSet(); if (!set) return; const A = a(); if (A.terreo) delete A.terreo[set.id]; annCommit(false); annListUI(true); };
   $('#btnAnnSelAll').onclick = () => { const s = annCurSet(); if (!s) return; s.floors.forEach((f) => { if (!f.top) S._annSel.add(f.key); }); annListUI(true); };
   $('#btnAnnSelNone').onclick = () => { S._annSel.clear(); annListUI(true); drawOverlay(); };
@@ -2975,7 +3001,7 @@ function render(fast = false) {
     north = `<g id="L_Norte" data-name="Norte" transform="translate(${fmt(cx2)} ${fmt(cy2)}) rotate(${ang.toFixed(2)})">${northSVG(st.northStyle || 'crossN', D / 2, st.northC1 || '#1B1B1B', st.northC2 || '#FFFFFF', st.northLabel !== false)}</g>`;
   }
   const bgRect = PR ? `<rect id="L_Fundo" x="${fmt(PR.x)}" y="${fmt(PR.y)}" width="${fmt(PR.w)}" height="${fmt(PR.h)}" fill="${st.bgT ? 'none' : st.bg}"/>` : st.bgT ? '' : `<rect id="L_Fundo" x="-10" y="-10" width="${W + 20}" height="${H + 20}" fill="${st.bg}"/>`;
-  let annG = ''; if (S.view.ann?.on && V.elev) { try { ANN_AK = null; const hexL = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '').trim()); if (!m) return null; const v = parseInt(m[1], 16); const ch = [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((u) => { u /= 255; return u <= 0.03928 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4; }); return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]; };
+  let annG = ''; if (S.view.ann?.on && !V.plan) { try { ANN_AK = null; const hexL = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '').trim()); if (!m) return null; const v = parseInt(m[1], 16); const ch = [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((u) => { u /= 255; return u <= 0.03928 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4; }); return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]; };
       const bgBase = S.style.bgT ? null : hexL(S.style.bg);
       const bgLum = (x, y) => { if (!idOp) return bgBase; const px = Math.floor(x * q), py = Math.floor(y * q); if (px < 0 || py < 0 || px >= ZW || py >= ZH) return bgBase; const fi = idOp[py * ZW + px]; if (fi < 0) return bgBase; const f = faces[fi]; const fl = f?.op?.fill; const L = hexL(fl) ?? hexL(f?.op?.base) ?? hexL(f?.op?.stroke); if (L == null) return bgBase; const op = f.op.fop ?? 1; return bgBase == null ? L : L * op + bgBase * (1 - op); };
       annG = annBuild({ V, sc, ox, oy, prisms: prismsAll, safeId, bgLum }); if (!S._pubRect) annCollectSnap(V, sc, ox, oy, prismsAll, typeof tcProfile !== 'undefined' ? tcProfile : null); } catch (e) { log('Cotas: ' + e.message, true); } } else if (!S._pubRect) { S._annLast = []; S._annInfo = ''; }
@@ -2985,7 +3011,7 @@ function render(fast = false) {
   const host = $('#drawing'); host.setAttribute('viewBox', navVB()); host.innerHTML = svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
   host.style.background = 'transparent';
   $('#hud').textContent = `${S.edit ? 'EDITANDO · ' : '🔒 '}${S.versions[S.av]?.name || ''} · ${presetName()} · az ${Math.round(S.view.az)}°${S.view.proj === 'ortho' ? ` · el ${(+S.view.el).toFixed(1)}°` : ''} · ${Math.round(S.view.zoom * 100)}% · ${nVol} vol${sun ? (sunUp ? ` · sol ${Math.round(sun.az)}°/${Math.round(sun.alt)}°` : ' · sol abaixo do horizonte') : ''}${fast ? ' · prévia' : ''}`;
-  if (S.view.ann?.on) { const ai = document.getElementById('annInfo'); if (ai) ai.textContent = !V.elev ? 'As cotas aparecem só em vistas em Elevação (Projeção › Elevação, ou "Olhar para o corte").' : S._annInfo || ''; annListUI(false); annAutoSetsUI(); }
+  if (S.view.ann?.on) { const ai = document.getElementById('annInfo'); if (ai) ai.textContent = V.plan ? 'As cotas não aparecem em planta: use Elevação ou uma vista axonométrica/isométrica ("Olhar para o corte").' : S._annInfo || ''; annListUI(false); annAutoSetsUI(); }
   if (sun) $('#sunInfo').textContent = sunUp ? `Sol: az ${Math.round(sun.az)}°, alt ${Math.round(sun.alt)}°` : 'Sol abaixo do horizonte';
   drawOverlay();
 }
