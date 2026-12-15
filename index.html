@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V69</title>
+<title>KV Axonometria — Beta V70</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -532,14 +532,18 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V69 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V70 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V69 */
+/* KV Axonometria — Beta V70 */
+/* V70: Contrato de cotas com o KV Pranchas (V117): L_Cotas com data-kv-ann-root, grupos de conjunto com data-kv-ann-set
+   (auto-A / s<id> / pontos) e cada elemento com data-kv-ann (chave estável) e data-kv-ann-type
+   (chain, total, level, name, title, mark-level, mark-dim).
+   V69 (anterior): */
 /* V69: Cotas personalizadas clicando na vista — cota de nível num ponto e cota vertical/horizontal entre dois pontos,
    com encaixe em quinas/topos dos volumes e no perfil do terreno cortado; pontos guardados em coordenadas do modelo.
    Ajustes por conjunto (lado, afastamento, ocultar) e seleção dos nomes de pavimento clicando no desenho.
@@ -692,7 +696,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V69';
+const VERSION = 'V70';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1462,8 +1466,8 @@ function annBuild(o) {
   const sets = annSets(a, prisms, (it) => X(it)[0]); const info = []; const cache = [];
   const c = a.color || '#1B1B1B', lw = Math.max(0.1, +a.lw || 0.6), fs = Math.max(4, +a.size || 11), off = Math.max(2, +a.off || 16), gap = Math.max(4, +a.gap || 18), dec = Math.max(0, Math.min(3, +a.dec || 0));
   const FONT = 'font-family="Hind, Arial, sans-serif"'; let svg = '';
-  const ln = (x1, y1, x2, y2, w = lw, extra = '') => `<path d="M${F(x1)} ${F(y1)}L${F(x2)} ${F(y2)}" fill="none" stroke="${c}" stroke-width="${w}"${extra}/>`;
-  const tx = (x, y, s, anchor = 'start', rot = false, bold = false, size = fs) => `<text x="${F(x)}" y="${F(y)}"${rot ? ` transform="rotate(-90 ${F(x)} ${F(y)})"` : ''} text-anchor="${anchor}" ${FONT} font-size="${F(size)}"${bold ? ' font-weight="700"' : ''} fill="${c}">${esc(s)}</text>`;
+  const ln = (x1, y1, x2, y2, w = lw, extra = '') => `<path${annAK()} d="M${F(x1)} ${F(y1)}L${F(x2)} ${F(y2)}" fill="none" stroke="${c}" stroke-width="${w}"${extra}/>`;
+  const tx = (x, y, s, anchor = 'start', rot = false, bold = false, size = fs) => `<text${annAK()} x="${F(x)}" y="${F(y)}"${rot ? ` transform="rotate(-90 ${F(x)} ${F(y)})"` : ''} text-anchor="${anchor}" ${FONT} font-size="${F(size)}"${bold ? ' font-weight="700"' : ''} fill="${c}">${esc(s)}</text>`;
   const tick = (x, y) => ln(x - 3, y + 3, x + 3, y - 3, lw * 1.8);
   if (!S._pubRect) S._annNameHits = [];
   for (const set of sets) {
@@ -1476,30 +1480,31 @@ function annBuild(o) {
     const xc1 = edge + sg * (off + (+adj.off || 0)); const xc2 = a.chain ? xc1 + sg * gap : xc1; const xm = (a.total ? xc2 : a.chain ? xc1 : edge + sg * (off - gap)) + sg * gap;
     const iTop = lv.length - 1; const zT = fl.zT, iT = fl.t;
     const showLv = (i) => a.lvl === 'all' || (a.lvl === 'key' && (i === 0 || i === iT || i === iTop));
-    let g = '';
-    lv.forEach((z, i) => { const y = Y(z); let reach = a.chain ? xc1 + sg * 3 : edge + sg * 2; if (a.total && (i === iT || i === iTop)) reach = xc2 + sg * 3; if (a.lvl !== 'none' && showLv(i)) reach = xm - sg * 8; if (Math.abs(reach - edge) > 3) g += ln(edge + sg * 2, y, reach, y, lw * 0.6, ' stroke-opacity="0.7"'); });
-    if (a.chain) { g += ln(xc1, Y(lv[0]), xc1, Y(lv[iTop])); lv.forEach((z) => (g += tick(xc1, Y(z))));
-      for (let i = 0; i < iTop; i++) { const ya = Y(lv[i]), yb = Y(lv[i + 1]); const h = Math.abs(ya - yb); const s = annNum(lv[i + 1] - lv[i], dec); if (h < fs * 0.55 * s.length * 0.62 + 2) continue; g += tx(R ? xc1 - 3 : xc1 + 3 + fs * 0.75, (ya + yb) / 2, s, 'middle', true); } }
-    if (a.total && iTop > iT) { const ya = Y(lv[iT]), yb = Y(lv[iTop]); g += ln(xc2, ya, xc2, yb) + tick(xc2, ya) + tick(xc2, yb); g += tx(R ? xc2 - 3 : xc2 + 3 + fs * 0.75, (ya + yb) / 2, annNum(lv[iTop] - lv[iT], dec), 'middle', true); }
-    if (a.lvl !== 'none') lv.forEach((z, i) => { if (!showLv(i)) return; const y = Y(z); const v = a.lvMode === 'rel' || !fl.absOk ? z - zT : fl.abs(z); const s = a.lvMode === 'rel' || !fl.absOk ? (Math.abs(v) < 0.005 ? '±' + annNum(0, dec) : (v > 0 ? '+' : '') + annNum(v, dec)) : annNum(v, dec);
-      g += `<path d="M${F(xm - 4)} ${F(y - 6)}L${F(xm + 4)} ${F(y - 6)}L${F(xm)} ${F(y)}Z" fill="${c}" stroke="none"/>` + ln(xm - 8, y, xm + 8, y); g += tx(R ? xm + 7 : xm - 7, y - 3, s, R ? 'start' : 'end'); });
+    let g = ''; const zk = (z) => set.id + '|' + z.toFixed(2);
+    lv.forEach((z, i) => { ANN_AK = [zk(z), 'chain']; const y = Y(z); let reach = a.chain ? xc1 + sg * 3 : edge + sg * 2; if (a.total && (i === iT || i === iTop)) reach = xc2 + sg * 3; if (a.lvl !== 'none' && showLv(i)) reach = xm - sg * 8; if (Math.abs(reach - edge) > 3) g += ln(edge + sg * 2, y, reach, y, lw * 0.6, ' stroke-opacity="0.7"'); });
+    if (a.chain) { ANN_AK = [set.id + '|chain', 'chain']; g += ln(xc1, Y(lv[0]), xc1, Y(lv[iTop])); lv.forEach((z) => { ANN_AK = [zk(z), 'chain']; g += tick(xc1, Y(z)); });
+      for (let i = 0; i < iTop; i++) { ANN_AK = [zk(lv[i]), 'chain']; const ya = Y(lv[i]), yb = Y(lv[i + 1]); const h = Math.abs(ya - yb); const s = annNum(lv[i + 1] - lv[i], dec); if (h < fs * 0.55 * s.length * 0.62 + 2) continue; g += tx(R ? xc1 - 3 : xc1 + 3 + fs * 0.75, (ya + yb) / 2, s, 'middle', true); } }
+    if (a.total && iTop > iT) { ANN_AK = [set.id + '|total', 'total']; const ya = Y(lv[iT]), yb = Y(lv[iTop]); g += ln(xc2, ya, xc2, yb) + tick(xc2, ya) + tick(xc2, yb); g += tx(R ? xc2 - 3 : xc2 + 3 + fs * 0.75, (ya + yb) / 2, annNum(lv[iTop] - lv[iT], dec), 'middle', true); }
+    if (a.lvl !== 'none') lv.forEach((z, i) => { if (!showLv(i)) return; ANN_AK = [zk(z), 'level']; const y = Y(z); const v = a.lvMode === 'rel' || !fl.absOk ? z - zT : fl.abs(z); const s = a.lvMode === 'rel' || !fl.absOk ? (Math.abs(v) < 0.005 ? '±' + annNum(0, dec) : (v > 0 ? '+' : '') + annNum(v, dec)) : annNum(v, dec);
+      g += `<path${annAK()} d="M${F(xm - 4)} ${F(y - 6)}L${F(xm + 4)} ${F(y - 6)}L${F(xm)} ${F(y)}Z" fill="${c}" stroke="none"/>` + ln(xm - 8, y, xm + 8, y); g += tx(R ? xm + 7 : xm - 7, y - 3, s, R ? 'start' : 'end'); });
     const rows = [];
     for (const f of fl.floors) { const auto = annFill(a, a.tpl || '{pav}', f.k, f.use); const ov = a.txt?.[f.key]; const txt = ov == null ? auto : annFill(a, ov, f.k, f.use); rows.push({ ...f, auto, ov, txt });
       if (!a.names || adj.names === 'none' || ov === '' || !txt) continue; const ya = Y(f.z0), yb = Y(f.z1); if (Math.abs(ya - yb) < fs * 0.9) continue;
       const same = adj.names === 'same'; const nx = same ? (a.lvl !== 'none' ? xm + sg * (gap * 3.2) : (a.total ? xc2 : xc1) + sg * gap) : opp - sg * off; const anc = same ? (R ? 'start' : 'end') : R ? 'end' : 'start'; const ny = (ya + yb) / 2 + fs * 0.35;
-      g += tx(nx, ny, txt, anc); if (!S._pubRect) { const w = txt.length * fs * 0.55; const x0 = anc === 'end' ? nx - w : nx; S._annNameHits.push({ key: f.key, set: set.id, x0, x1: x0 + w, y0: ny - fs * 0.85, y1: ny + fs * 0.2 }); } }
-    if (a.title) g += tx((mnX + mxX) / 2, Y(lv[iTop]) - fs * 0.9, set.name, 'middle', false, true, fs * 1.15);
+      ANN_AK = [f.key, 'name']; g += tx(nx, ny, txt, anc); if (!S._pubRect) { const w = txt.length * fs * 0.55; const x0 = anc === 'end' ? nx - w : nx; S._annNameHits.push({ key: f.key, set: set.id, x0, x1: x0 + w, y0: ny - fs * 0.85, y1: ny + fs * 0.2 }); } }
+    ANN_AK = [set.id + '|title', 'title']; if (a.title) g += tx((mnX + mxX) / 2, Y(lv[iTop]) - fs * 0.9, set.name, 'middle', false, true, fs * 1.15);
     if (adj.hide) { cache.push({ id: set.id, name: set.name + ' (oculto)', user: set.user, n: set.mem.length, floors: rows, absOk: fl.absOk, zT, base: fl.baseIt ? fl.baseIt.id : null }); continue; }
-    svg += `<g id="${esc(safeId('Cotas · ' + set.name))}" data-name="Cotas · ${esc(set.name)}">${g}</g>`;
+    ANN_AK = null; svg += `<g id="${esc(safeId('Cotas · ' + set.name))}" data-kv-ann-set="${esc(set.id)}" data-name="Cotas · ${esc(set.name)}">${g}</g>`;
     cache.push({ id: set.id, name: set.name, user: set.user, n: set.mem.length, floors: rows, absOk: fl.absOk, zT, base: fl.baseIt ? fl.baseIt.id : null });
     if (!fl.absOk && a.lvMode === 'abs') info.push(`${set.name}: sem cota do terreno — níveis relativos ao térreo`);
   }
-  if ((a.marks || []).length) { const mg = annMarksSVG(a, V, sc, ox, oy, ln, tx, tick, c, lw, fs, dec); if (mg) svg += `<g id="${esc(safeId('Cotas · Pontos'))}" data-name="Cotas · Pontos">${mg}</g>`; }
+  if ((a.marks || []).length) { const mg = annMarksSVG(a, V, sc, ox, oy, ln, tx, tick, c, lw, fs, dec); ANN_AK = null; if (mg) svg += `<g id="${esc(safeId('Cotas · Pontos'))}" data-kv-ann-set="pontos" data-name="Cotas · Pontos">${mg}</g>`; }
   if (!S._pubRect) { S._annLast = cache; S._annInfo = sets.length ? `${cache.length} conjunto(s) cotado(s).${info.length ? ' ' + info.join('; ') + '.' : ''}` : 'Nenhum conjunto: crie um conjunto ou ligue a cotagem automática.'; }
-  return svg ? `<g id="L_Cotas" data-name="Cotas">${svg}</g>` : '';
+  ANN_AK = null; return svg ? `<g id="L_Cotas" data-kv-ann-root="1" data-name="Cotas">${svg}</g>` : '';
 }
 
 /* ---- V69: pontos personalizados, ajustes por conjunto, seleção no desenho ---- */
+let ANN_AK = null; const annAK = () => (ANN_AK ? ` data-kv-ann="${esc(ANN_AK[0])}" data-kv-ann-type="${ANN_AK[1]}"` : '');
 S.annPlace = null; S._annSnap = null; S._annHov = null; S._annNameHits = [];
 function annRefG(a) { // referência global de nível (para pontos personalizados)
   let zT = 0, B = null; const mode = a.ref?.mode;
@@ -1514,8 +1519,9 @@ function annLvText(a, R, z, k, dec) { const v = R.abs(z, k); if (a.lvMode === 'r
 function annMarksSVG(a, V, sc, ox, oy, ln, tx, tick, c, lw, fs, dec) {
   const R = annRefG(a); const F = (v) => +v.toFixed(2); const S2 = (p) => { const q = V.P(p[0], p[1], p[2]); return [q[0] * sc + ox, q[1] * sc + oy]; }; let g = '';
   for (const m of a.marks || []) {
+    ANN_AK = [m.id, m.t === 'lv' ? 'mark-level' : 'mark-dim'];
     if (m.t === 'lv') { const [x, y] = S2(m.p); const sg = m.side === 'l' ? -1 : 1; const s0 = annLvText(a, R, m.p[2], m.k, dec); const s = m.txt ? m.txt.replace(/\{v\}/g, s0) : s0; const L = Math.max(30, s.length * fs * 0.58 + 10);
-      g += `<path d="M${F(x - 4)} ${F(y - 6)}L${F(x + 4)} ${F(y - 6)}L${F(x)} ${F(y)}Z" fill="${c}" stroke="none"/>` + ln(x - sg * 6, y, x + sg * L, y) + tx(x + sg * 7, y - 3, s, sg > 0 ? 'start' : 'end'); }
+      g += `<path${annAK()} d="M${F(x - 4)} ${F(y - 6)}L${F(x + 4)} ${F(y - 6)}L${F(x)} ${F(y)}Z" fill="${c}" stroke="none"/>` + ln(x - sg * 6, y, x + sg * L, y) + tx(x + sg * 7, y - 3, s, sg > 0 ? 'start' : 'end'); }
     else if (m.t === 'dim') { const A = S2(m.a), B = S2(m.b);
       if (m.dir === 'h') { const y = V.P(0, 0, m.pos)[1] * sc + oy; const d = Math.abs((V.P(m.a[0], m.a[1], 0)[0]) - V.P(m.b[0], m.b[1], 0)[0]); const s = m.txt ? m.txt.replace(/\{v\}/g, annNum(d, dec)) : annNum(d, dec);
         for (const P of [A, B]) g += ln(P[0], P[1] + (y > P[1] ? 2 : -2), P[0], y + (y > P[1] ? 3 : -3), lw * 0.6, ' stroke-opacity="0.7"');
@@ -1524,7 +1530,7 @@ function annMarksSVG(a, V, sc, ox, oy, ln, tx, tick, c, lw, fs, dec) {
         for (const P of [A, B]) g += ln(P[0] + (x > P[0] ? 2 : -2), P[1], x + (x > P[0] ? 3 : -3), P[1], lw * 0.6, ' stroke-opacity="0.7"');
         g += ln(x, A[1], x, B[1]) + tick(x, A[1]) + tick(x, B[1]) + tx(x - 3, (A[1] + B[1]) / 2, s, 'middle', true); } }
   }
-  return g;
+  ANN_AK = null; return g;
 }
 function annCollectSnap(V, sc, ox, oy, prisms, tcProfile) { // candidatos a encaixe (coordenadas da tela + ponto 3D)
   const pts = []; const segs = []; const sp = (x, y, z, k) => { const q = V.P(x, y, z); pts.push({ x: q[0] * sc + ox, y: q[1] * sc + oy, p: [x, y, z], k }); };
@@ -2675,7 +2681,7 @@ function render(fast = false) {
     north = `<g id="L_Norte" data-name="Norte" transform="translate(${fmt(cx2)} ${fmt(cy2)}) rotate(${ang.toFixed(2)})">${northSVG(st.northStyle || 'crossN', D / 2, st.northC1 || '#1B1B1B', st.northC2 || '#FFFFFF', st.northLabel !== false)}</g>`;
   }
   const bgRect = PR ? `<rect id="L_Fundo" x="${fmt(PR.x)}" y="${fmt(PR.y)}" width="${fmt(PR.w)}" height="${fmt(PR.h)}" fill="${st.bgT ? 'none' : st.bg}"/>` : st.bgT ? '' : `<rect id="L_Fundo" x="-10" y="-10" width="${W + 20}" height="${H + 20}" fill="${st.bg}"/>`;
-  let annG = ''; if (S.view.ann?.on && V.elev) { try { annG = annBuild({ V, sc, ox, oy, prisms: prismsAll, safeId }); if (!S._pubRect) annCollectSnap(V, sc, ox, oy, prismsAll, typeof tcProfile !== 'undefined' ? tcProfile : null); } catch (e) { log('Cotas: ' + e.message, true); } } else if (!S._pubRect) { S._annLast = []; S._annInfo = ''; }
+  let annG = ''; if (S.view.ann?.on && V.elev) { try { ANN_AK = null; annG = annBuild({ V, sc, ox, oy, prisms: prismsAll, safeId }); if (!S._pubRect) annCollectSnap(V, sc, ox, oy, prismsAll, typeof tcProfile !== 'undefined' ? tcProfile : null); } catch (e) { log('Cotas: ' + e.message, true); } } else if (!S._pubRect) { S._annLast = []; S._annInfo = ''; }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${defs.join('')}</defs>${bgRect}${out}${annG}${north}</svg>`;
   S.lastSVG = svg; if (!fast && !S._pubRect && typeof schedulePublish === 'function') schedulePublish();
   if (S._pubRect) return; // publicação: desenha fora da tela, sem trocar a vista mostrada
