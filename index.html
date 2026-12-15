@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V79</title>
+<title>KV Axonometria — Beta V81</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -42,7 +42,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 
 /* Tabs */
 .tabs{display:flex;border-top:1px solid var(--md-sys-color-outline-variant);border-bottom:1px solid var(--md-sys-color-outline-variant);background:var(--md-sys-color-surface-container-lowest)}
-.tabs button{flex:1;border:0;border-bottom:3px solid transparent;padding:0 8px}
+.tabs button{flex:1 1 auto;min-width:0;border:0;border-bottom:3px solid transparent;padding:0 6px;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tabs button[aria-selected="true"]{border-bottom-color:var(--md-sys-color-primary);color:var(--md-sys-color-primary)}
 .panel{padding:16px 12px 24px}
 .panel[hidden]{display:none}
@@ -79,7 +79,7 @@ input[type=color]{width:48px;height:48px;padding:6px;border:1px solid var(--md-s
 .annpos tbody th{text-align:left}
 .annpos input{width:20px;height:20px;margin:10px 4px;accent-color:var(--md-sys-color-primary)}
 .anntbl{border:1px solid var(--md-sys-color-outline-variant);margin:6px 0;max-height:420px;overflow:auto}
-.annrow{display:grid;grid-template-columns:26px 38px 30px 34px 50px minmax(0,1fr) minmax(0,1.1fr);align-items:center;gap:4px;min-height:40px;border-bottom:1px solid var(--md-sys-color-outline-variant);padding:0 4px}
+.annrow{display:grid;grid-template-columns:24px 36px 28px 32px 46px minmax(0,1fr) minmax(0,1.15fr);align-items:center;gap:4px;min-height:40px;border-bottom:1px solid var(--md-sys-color-outline-variant);padding:0 4px}
 .annhead{position:sticky;top:0;z-index:1;background:var(--md-sys-color-surface-container-high);font-size:11px;font-weight:700;min-height:44px}
 .annhead .annhc{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px}
 .annhead .annhc input{width:18px;height:18px;margin:0;accent-color:var(--md-sys-color-primary)}
@@ -87,7 +87,11 @@ input[type=color]{width:48px;height:48px;padding:6px;border:1px solid var(--md-s
 .annrow input[type=checkbox],.annrow input[type=radio]{width:18px;height:18px;margin:0 auto;display:block;accent-color:var(--md-sys-color-primary)}
 .annrow input[type=text]{width:100%;min-width:0;min-height:32px;font-size:12px;padding:0 4px}
 .annrow .z{font-size:11px;color:var(--md-sys-color-on-surface-variant);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.annrow.hid input[data-anntu]{text-decoration:line-through}
+.annfld{display:flex;align-items:center;min-width:0}.annfld input{flex:1;min-width:0}
+.annvis{flex:0 0 26px;width:26px;min-width:26px;height:32px;min-height:32px;padding:0;border:1px solid var(--md-sys-color-outline-variant);border-left:0;background:var(--md-sys-color-surface-container-lowest);color:var(--md-sys-color-on-surface-variant);display:flex;align-items:center;justify-content:center}
+.annvis:focus-visible{outline:2px solid var(--md-sys-color-primary);outline-offset:-2px}
+.anntbl button.annvis[aria-pressed]{background:var(--md-sys-color-surface-container-lowest);color:var(--md-sys-color-on-surface-variant)}
+.annfld.off input{text-decoration:line-through;opacity:.6}.anntbl .annfld.off button.annvis[aria-pressed]{color:var(--md-sys-color-error)}
 .annrow.off{opacity:.55}.annrow.off .z{text-decoration:line-through}
 .anndet{margin:6px 0}
 .annels{max-height:260px;overflow:auto;border:1px solid var(--md-sys-color-outline-variant);padding:0 6px}
@@ -281,6 +285,7 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
   <button role="tab" id="tab-vista" aria-controls="p-vista" aria-selected="true">Vista</button>
   <button role="tab" id="tab-conteudo" aria-controls="p-conteudo" aria-selected="false" tabindex="-1">Conteúdo</button>
   <button role="tab" id="tab-estilo" aria-controls="p-estilo" aria-selected="false" tabindex="-1">Estilo</button>
+  <button role="tab" id="tab-doc" aria-controls="p-doc" aria-selected="false" tabindex="-1">Documentação</button>
   <button role="tab" id="tab-export" aria-controls="p-export" aria-selected="false" tabindex="-1">Exportar</button>
 </nav>
 
@@ -341,8 +346,147 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
       <p class="hint" id="vcInfo" aria-live="polite"></p>
     </div>
     <p class="hint">“Usar linha do Giraffe”: desenhe uma linha com a ferramenta de linha do próprio Giraffe (com prévia), selecione-a e clique no botão — ou clique no botão e escolha a linha no mapa. A linha define o plano; as setas no mapa indicam para onde se olha. "Olhar para o corte" muda a projeção para Elevação de frente para o plano. O terreno cortado e as faces cortadas seguem Estilo › Terreno cortado e Superfície de corte.</p>
-    <div class="grp" role="heading" aria-level="2">Cotas</div>
-    <h2>Cotas e níveis (elevação / corte)</h2>
+    </section>
+
+  <!-- CONTEÚDO -->
+  <section class="panel" id="p-conteudo" role="tabpanel" aria-labelledby="tab-conteudo" hidden>
+    <div class="grp" role="heading" aria-level="2">Modelo</div>
+    <h2>Layers</h2>
+    <p class="hint">Todos os layers do projeto aparecem aqui. Na primeira leitura, cada layer entra ligado ou desligado conforme está no Giraffe; depois, o controle é do app (por versão). Layers ocultos no Giraffe são lidos ao ligar; use ↻ para ler de novo. Elementos atribuídos a scenarios aparecem se pelo menos um dos seus scenarios estiver ligado.</p>
+    <div class="field"><label for="lyrSearch">Buscar</label><div class="ctl"><input type="search" id="lyrSearch" placeholder="Nome do layer ou scenario" autocomplete="off"></div></div>
+    <div id="layerUI"></div>
+    <label class="check"><input type="checkbox" id="autoSync">Atualizar o desenho do projeto automaticamente</label>
+
+    <h2>Área do modelo</h2>
+    <div class="field"><label for="areaMode">Limite</label><div class="ctl">
+      <select id="areaMode">
+        <option value="all">Sem limite</option><option value="project">Limite do projeto + entorno</option>
+        <option value="map">Área visível no mapa</option><option value="drawn">Área desenhada</option>
+      </select></div></div>
+    <div class="field" id="fBuffer"><label for="buffer">Entorno (m)</label><div class="ctl"><input type="range" id="buffer" min="0" max="500" step="5"><input type="number" id="bufferN" min="0" max="2000" step="5" aria-label="Entorno em metros"></div></div>
+    <div class="row"><button id="btnDrawArea">Desenhar no mapa</button><button id="btnMapArea">Usar área visível</button></div>
+    <label class="check"><input type="checkbox" id="areaOnMap">Mostrar o limite desenhado no mapa do Giraffe (editável lá: as edições voltam para cá)</label>
+    <label class="check"><input type="checkbox" id="cutAll">Cortar também o desenho do projeto (volumes, linhas e terreno)</label>
+    <label class="check"><input type="checkbox" id="areaLineOn">Desenhar a linha do limite</label>
+    <div class="field" id="fAreaLine"><label for="areaLineC">Linha do limite</label><div class="ctl"><input type="color" id="areaLineC" aria-label="Cor da linha do limite"><input type="number" id="areaLineW" min="0.1" max="12" step="0.1" aria-label="Espessura da linha do limite"><select id="areaLineD" aria-label="Traço da linha do limite"><option value="solid">Contínuo</option><option value="dash">Tracejado</option><option value="dot">Pontilhado</option><option value="dashdot">Traço-ponto</option></select></div></div>
+    <div class="field"><label for="baseSrc">Fonte do mapa base, 3D Buildings e árvores</label><div class="ctl"><select id="baseSrc"><option value="giraffe">Mapa do Giraffe</option><option value="osm">OpenStreetMap (pela área)</option></select></div></div>
+    <p class="hint">Tudo é cortado no limite, como numa maquete (o desenho do projeto também, se a opção acima estiver ligada). O limite desenhado fica salvo no projeto. Com “Mapa do Giraffe”, o mapa base, 3D Buildings e árvores vêm do que o mapa do Giraffe tem carregado (enquadre a área); se o Giraffe permitir leitura por área, ela é usada automaticamente. “OpenStreetMap” lê sempre a área inteira, independente da tela.</p>
+
+    <div class="grp" role="heading" aria-level="2">Mapa base</div>
+    <h2>Relevo do mapa base</h2>
+    <p class="hint">Ligue “Mapa base · relevo 3D” em Layers para ler o terreno 3D do Giraffe (o relevo que aparece com o 3D do mapa ligado). Ele vira superfície no desenho e é usado no solo cortado e no corte vertical.</p>
+    <div class="field"><label for="terrDz">Ajuste vertical (m)</label><div class="ctl"><input type="range" id="terrDz" min="-50" max="50" step="0.5"><input type="number" id="terrDzN" min="-2000" max="2000" step="0.5" aria-label="Ajuste vertical do relevo em metros"></div></div>
+    <div class="row"><button id="btnTerrReload">Ler o relevo de novo</button></div>
+    <p class="hint" id="terrInfo" aria-live="polite">A cota zero do relevo é a do centro da área do modelo; o ajuste sobe ou desce o relevo em relação aos volumes.</p>
+    <h2>Imagem do mapa / análise</h2>
+    <p class="hint">Para horas de sol ou o próprio mapa base: deixe a análise visível no Giraffe com norte para cima e capture. A imagem vai para o plano do terreno.</p>
+    <div class="field"><label for="viewSel">Vista do Giraffe</label><div class="ctl"><select id="viewSel"><option value="">— nenhuma —</option></select><button id="btnActivateView">Ativar</button></div></div>
+    <div class="row"><button class="primary" id="btnCaptureRaster">Capturar mapa visível</button><button id="btnImportRaster">Importar imagem</button><input type="file" id="fileRaster" accept="image/png,image/jpeg" hidden></div>
+  </section>
+
+  <!-- ESTILO -->
+  <section class="panel" id="p-estilo" role="tabpanel" aria-labelledby="tab-estilo" hidden>
+    <div class="grp" role="heading" aria-level="2">Estilos</div>
+    <h2>Estilos salvos</h2>
+    <p class="hint">O estilo (tudo desta aba) é de cada vista. Salve o da vista ativa para reaplicar em outras vistas.</p>
+    <div class="field"><label for="libName">Nome</label><div class="ctl"><input type="text" id="libName" placeholder="Ex.: Diagrama ciano"><button id="btnLibSave">Salvar</button></div></div>
+    <div class="list" id="styleLibList"></div>
+
+    <h2>Padrão gráfico</h2>
+    <div class="field"><label for="palette">Paleta base</label><div class="ctl">
+      <select id="palette"><option value="paper">Papel — branco e preto</option><option value="kv">Destaque KV — projeto em ciano</option><option value="mono">Cinzas</option></select><button id="btnApplyPalette">Aplicar</button></div></div>
+    <div class="row"><button id="btnResetPalette">Restaurar padrão da paleta</button></div>
+    <p class="hint">Cada paleta guarda as edições feitas nela: trocar de paleta e voltar recupera o estilo anterior.</p>
+    <div class="field"><label for="colorMode">Cor dos volumes</label><div class="ctl">
+      <select id="colorMode"><option value="paleta">Por layer (paleta)</option><option value="giraffe">Cores do Giraffe, por layer</option><option value="uso">Por uso</option></select></div></div>
+
+    <div class="grp" role="heading" aria-level="2">Desenho</div>
+    <h2>Linhas e faces</h2>
+    <label class="check"><input type="checkbox" id="perfilOn" checked>Perfil padrão — desligado, os layers que seguem o padrão ficam sem perfil (os personalizados mantêm o seu)</label>
+    <div class="field"><label for="contourW">Perfil padrão</label><div class="ctl"><input type="range" id="contourW" min="0" max="6" step="0.1"><input type="number" id="contourWN" min="0" max="12" step="0.1" aria-label="Espessura do perfil"></div></div>
+    <label class="check"><input type="checkbox" id="perfilGroup" checked>Perfil só no contorno do conjunto (varandas e volumes encostados não recebem perfil)</label>
+    <label class="check"><input type="checkbox" id="mergeCoplanar" checked>Sem linhas de junção entre faces no mesmo plano e da mesma cor</label>
+    <label class="check"><input type="checkbox" id="stackJoin" checked>Mostrar a divisão entre volumes alinhados no mesmo plano (como linha de pavimento)</label>
+    <p class="hint">No conjunto, o perfil usa espessura, cor e traço do layer de maior volume.</p>
+
+    <h2>Arestas ocultas</h2>
+    <label class="check"><input type="checkbox" id="hidOn">Mostrar as arestas escondidas dos volumes (tracejadas)</label>
+    <div class="field"><label for="hidW">Linha</label><div class="ctl"><input type="color" id="hidC" aria-label="Cor das arestas ocultas"><input type="number" id="hidW" min="0" max="12" step="0.1" aria-label="Espessura das arestas ocultas"><select id="hidDash" aria-label="Traço das arestas ocultas"><option value="dash">Tracejado</option><option value="dot">Pontilhado</option><option value="dashdot">Traço-ponto</option><option value="solid">Contínuo</option></select></div></div>
+    <p class="hint">Vale para todos os layers; cada layer pode mostrar, esconder ou ter cor e espessura próprias (Layers, abaixo).</p>
+
+    <div class="grp" role="heading" aria-level="2">Cortes</div>
+    <h2>Superfície de corte</h2>
+    <div class="field"><label for="cutMode">Preenchimento</label><div class="ctl"><select id="cutMode"><option value="element">Cor do próprio elemento</option><option value="custom">Cor única</option></select><input type="color" id="cutColor" aria-label="Cor da superfície de corte"></div></div>
+    <div class="field"><label for="cutHatch">Hachura</label><div class="ctl"><select id="cutHatch"><option value="none">Sem hachura</option><option value="diag">Diagonal</option><option value="cross">Cruzada</option></select><input type="color" id="cutHatchC" aria-label="Cor da hachura"></div></div>
+    <div class="field"><label for="cutSpacing">Espaçamento</label><div class="ctl"><input type="range" id="cutSpacing" min="2" max="30" step="0.5"><input type="number" id="cutSpacingN" min="2" max="80" step="0.5" aria-label="Espaçamento da hachura"></div></div>
+    <div class="field"><label for="cutLineW">Linha de corte</label><div class="ctl"><input type="number" id="cutLineW" min="0" max="12" step="0.1" placeholder="= perfil" aria-label="Espessura da linha de corte"><input type="color" id="cutLineC" aria-label="Cor da linha de corte"></div></div>
+    <p class="hint">Vale para o Corte horizontal e o Corte vertical (aba Vista).</p>
+    <h2>Terreno cortado</h2>
+    <div class="field"><label for="tcPreset">Aparência</label><div class="ctl"><select id="tcPreset"><option value="">Personalizada</option><option value="terra">Terra com pontilhado</option><option value="cinza">Cinza claro liso</option><option value="branco">Branco com hachura diagonal</option><option value="preto">Preto sólido</option><option value="concreto">Cinza com hachura cruzada</option></select></div></div>
+    <label class="check"><input type="checkbox" id="tcOn">Mostrar o terreno/relevo cortado no corte vertical</label>
+    <div class="field"><label for="tcColor">Preenchimento</label><div class="ctl"><input type="color" id="tcColor" aria-label="Cor do terreno cortado"><select id="tcHatch" aria-label="Hachura do terreno cortado"><option value="none">Sem hachura</option><option value="diag">Diagonal</option><option value="cross">Cruzada</option><option value="dots">Pontilhada (terra)</option></select><input type="color" id="tcHatchC" aria-label="Cor da hachura do terreno"></div></div>
+    <div class="field"><label for="tcSpacing">Espaçamento</label><div class="ctl"><input type="range" id="tcSpacing" min="2" max="30" step="0.5"><input type="number" id="tcSpacingN" min="2" max="80" step="0.5" aria-label="Espaçamento da hachura do terreno"></div></div>
+    <div class="field"><label for="tcDepth">Profundidade (m)</label><div class="ctl"><input type="range" id="tcDepth" min="0.5" max="40" step="0.5"><input type="number" id="tcDepthN" min="0.2" max="300" step="0.5" aria-label="Profundidade abaixo do ponto mais baixo do perfil"></div></div>
+    <label class="check"><input type="checkbox" id="tcLineOn">Mostrar a linha do perfil do terreno cortado</label>
+    <div class="field"><label for="tcLineW">Linha do perfil</label><div class="ctl"><input type="number" id="tcLineW" min="0" max="12" step="0.1" aria-label="Espessura da linha do perfil do terreno"><input type="color" id="tcLine" aria-label="Cor da linha do perfil do terreno"></div></div>
+    <label class="check"><input type="checkbox" id="tpOn">Mostrar o perfil do terreno por cima dos edifícios</label>
+    <div class="field"><label for="tpW">Linha sobreposta</label><div class="ctl"><input type="number" id="tpW" min="0.1" max="12" step="0.1" aria-label="Espessura da linha do perfil sobreposta"><input type="color" id="tpC" aria-label="Cor da linha do perfil sobreposta"><select id="tpD" aria-label="Tipo da linha do perfil sobreposta"><option value="dash">Tracejada</option><option value="dot">Pontilhada</option><option value="dashdot">Traço-ponto</option><option value="solid">Contínua</option></select></div></div>
+    <p class="hint">O perfil segue o relevo (elementos com patch do Giraffe); sem relevo, usa o plano do terreno. A profundidade conta a partir do ponto mais baixo do perfil.</p>
+    <h2>Corte do solo</h2>
+    <label class="check"><input type="checkbox" id="soilOn">Mostrar o solo cortado na área do modelo (efeito maquete)</label>
+    <div class="field"><label for="soilDepth">Profundidade (m)</label><div class="ctl"><input type="range" id="soilDepth" min="1" max="40" step="0.5"><input type="number" id="soilDepthN" min="0.5" max="200" step="0.5" aria-label="Profundidade do corte do solo"></div></div>
+    <div class="field"><label for="soilColor">Cores</label><div class="ctl"><input type="color" id="soilColor" aria-label="Cor do solo"><input type="color" id="soilLine" aria-label="Cor da linha do corte"></div></div>
+    <p class="hint">Precisa de uma Área do modelo com limite (aba Conteúdo). As camadas e o mapa base já são cortados nesse limite.</p>
+
+    <div class="grp" role="heading" aria-level="2">Ambiente</div>
+    <h2>Fundo e terreno</h2>
+    <div class="field"><label for="bg">Fundo</label><div class="ctl"><input type="color" id="bg" aria-label="Cor de fundo"><label class="check" style="flex:1"><input type="checkbox" id="bgT">Transparente</label></div></div>
+    <div class="field"><label for="groundFill">Terreno</label><div class="ctl"><input type="color" id="groundFill" aria-label="Cor do plano do terreno"><label class="check" style="flex:1"><input type="checkbox" id="ground">Plano na área</label></div></div>
+    <div class="field"><label for="rasterOp">Imagem do mapa</label><div class="ctl"><input type="range" id="rasterOp" min="0" max="1" step="0.05"><input type="number" id="rasterOpN" min="0" max="1" step="0.05" aria-label="Opacidade da imagem do mapa"></div></div>
+    <label class="check"><input type="checkbox" id="drapeRoofs">Aplicar a imagem também nas coberturas</label>
+    <label class="check"><input type="checkbox" id="north">Indicação de norte</label>
+    <div id="northBox">
+      <div class="field"><label for="northStyle">Símbolo</label><div class="ctl"><select id="northStyle"></select></div></div>
+      <div class="field"><label for="northSize">Tamanho</label><div class="ctl"><input type="range" id="northSize" min="24" max="200" step="2"><input type="number" id="northSizeN" min="16" max="400" step="2" aria-label="Tamanho do norte"></div></div>
+      <div class="field"><label for="northC1">Cores</label><div class="ctl"><input type="color" id="northC1" aria-label="Cor principal do norte"><input type="color" id="northC2" aria-label="Cor secundária do norte"><label class="check" style="flex:1"><input type="checkbox" id="northLabel">Letra N</label></div></div>
+      <div class="field"><label for="northPos">Posição</label><div class="ctl"><select id="northPos"><option value="br">Inferior direito</option><option value="tr">Superior direito</option><option value="bl">Inferior esquerdo</option><option value="tl">Superior esquerdo</option></select></div></div>
+    </div>
+    <h2>Luz e sombra</h2>
+    <h3 class="sub">Sombreamento das faces</h3>
+    <label class="check"><input type="checkbox" id="shadeOn">Sombrear as fachadas conforme a direção da luz</label>
+    <div id="shadeBox">
+    <div class="field"><label for="shade">Intensidade</label><div class="ctl"><input type="range" id="shade" min="0" max="0.8" step="0.02"><input type="number" id="shadeN" min="0" max="0.8" step="0.02" aria-label="Intensidade do sombreamento das fachadas"></div></div>
+      <div class="field"><label for="shadeC">Cor do sombreamento</label><div class="ctl"><input type="color" id="shadeC"></div></div>
+      <p class="hint">Com a sombra projetada ligada, o sombreamento segue a posição do sol; sem ela, usa uma luz padrão.</p>
+    </div>
+    <h3 class="sub">Sombra projetada</h3>
+    <label class="check"><input type="checkbox" id="shOn">Mostrar sombra projetada</label>
+    <div id="shBox">
+      <label class="check"><input type="checkbox" id="shBldg">Projetar também sobre os edifícios (coberturas e fachadas)</label>
+      <p class="hint" id="shBldgSt">Em modelos grandes o cálculo leva alguns segundos e roda em segundo plano.</p>
+      <div class="field"><label for="shDay">Data</label><div class="ctl"><select id="shDay"><option value="06-21">Solstício de inverno (21/06)</option><option value="03-21">Equinócio (21/03)</option><option value="12-21">Solstício de verão (21/12)</option><option value="custom">Outra data</option></select></div></div>
+      <div class="field" id="fShDate" hidden><label for="shDate">Outra data</label><div class="ctl"><input type="date" id="shDate"></div></div>
+      <div class="field"><label for="shTime">Hora</label><div class="ctl"><input type="range" id="shTime" min="300" max="1200" step="5" aria-valuetext=""><output id="shTimeOut" for="shTime" class="out"></output></div></div>
+      <div class="field"><label for="shOp">Intensidade</label><div class="ctl"><input type="range" id="shOp" min="0.05" max="0.9" step="0.05"><input type="color" id="shColor" aria-label="Cor da sombra"></div></div>
+      <div class="field"><label for="shTz">Fuso (UTC)</label><div class="ctl"><input type="number" id="shTz" min="-12" max="14" step="1"><span class="out" id="sunInfo"></span></div></div>
+      <div class="lbl" style="font-size:13px;color:var(--md-sys-color-on-surface-variant);margin:8px 0 4px">Layers que projetam sombra</div>
+      <div class="list" id="shLayers"></div>
+    </div>
+
+    <div class="grp" role="heading" aria-level="2">Por layer</div>
+    <h2>Layers</h2>
+    <p class="hint" id="styleHint"></p>
+    <div class="field"><label for="styleSearch">Buscar</label><div class="ctl"><input type="search" id="styleSearch" placeholder="Nome do layer" autocomplete="off"></div></div>
+    <label class="check"><input type="checkbox" id="styleOnlyOn" checked>Só os layers ligados nesta vista</label>
+    <div id="usageUI"></div>
+    <div id="styleUI"></div>
+  </section>
+
+  <!-- EXPORTAR -->
+  <!-- DOCUMENTAÇÃO -->
+  <section class="panel" id="p-doc" role="tabpanel" aria-labelledby="tab-doc" hidden>
+    <div class="grp" role="heading" aria-level="2">Cotas e níveis</div>
+    <h2>Cotas, níveis e nomes de pavimento</h2>
     <label class="check"><input type="checkbox" id="annOn">Mostrar cotas, níveis e nomes de pavimento</label>
     <p class="hint" id="annInfo" aria-live="polite"></p>
     <div id="annBox">
@@ -407,13 +551,12 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
       <details class="anndet" id="annSigDet"><summary>Personalizar siglas por uso</summary><div id="annSig"></div></details>
       <div class="row"><button id="btnAnnTerAuto">Térreo automático neste conjunto</button></div>
       <p class="hint">O nome sai da categoria do uso: o app reconhece a sigla ou o nome que já existem no uso (Res, R, Resid… = Residencial; Com, C = Comercial; Hot, H = Hotel; Gar, G = Garagem…) e ignora o resto do texto.</p>
-      <div class="row"><button id="btnAnnSelAll">Selecionar todos</button><button id="btnAnnSelUse">Mesmo uso</button><button id="btnAnnSelNone">Limpar seleção</button></div>
+      <div class="row"><button id="btnAnnSelUse">Selecionar o mesmo uso dos marcados</button></div>
       <div class="field"><label for="annBulkCol">Editar nos selecionados</label><div class="ctl"><select id="annBulkCol"><option value="U">Nome</option><option value="N">Nº do pavimento</option></select></div></div>
-      <div class="field"><label for="annBulk">Texto</label><div class="ctl"><input type="text" id="annBulk" placeholder="ex.: LAZER ou {n}º Pavto."></div></div>
-      <div class="row"><button id="btnAnnApply">Aplicar texto</button><button id="btnAnnHide">Ocultar</button><button id="btnAnnReset">Voltar ao automático</button></div>
+      <div class="field"><label for="annBulk">Texto</label><div class="ctl"><input type="text" id="annBulk" placeholder="ex.: LAZER ou {n}º Pavto. (vazio no campo = padrão)"></div></div>
+      <div class="row"><button id="btnAnnApply">Aplicar texto</button><button id="btnAnnReset">Voltar ao automático</button></div>
       <div class="field"><label for="annBulkColor">Cor dos selecionados</label><div class="ctl"><input type="color" id="annBulkColor" value="#FFFFFF"></div></div>
       <div class="row"><button id="btnAnnColApply">Aplicar cor</button><button id="btnAnnColReset">Cor automática</button></div>
-      <div class="row"><button id="btnAnnLvAll">Nível em todos os selecionados</button><button id="btnAnnLvNone">Sem nível nos selecionados</button></div>
       <div class="row"><button id="btnAnnPick">Selecionar nomes no desenho</button></div>
 
       <h3 class="sub">5. Pontos personalizados</h3>
@@ -440,136 +583,8 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
       <div class="field"><label for="annDec">Casas decimais</label><div class="ctl"><select id="annDec"><option value="2">2</option><option value="1">1</option><option value="0">0</option></select></div></div>
     </div>
     <p class="hint">As cotas aparecem nas vistas em Elevação e nas axonométricas/isométricas (não em planta) e são publicadas no KV Pranchas num grupo próprio ("Cotas"). Pisos vêm do piso a piso / nº de pavimentos de cada volume e das lajes empilhadas.</p>
-    </section>
-
-  <!-- CONTEÚDO -->
-  <section class="panel" id="p-conteudo" role="tabpanel" aria-labelledby="tab-conteudo" hidden>
-    <div class="grp" role="heading" aria-level="2">Modelo</div>
-    <h2>Layers</h2>
-    <p class="hint">Todos os layers do projeto aparecem aqui. Na primeira leitura, cada layer entra ligado ou desligado conforme está no Giraffe; depois, o controle é do app (por versão). Layers ocultos no Giraffe são lidos ao ligar; use ↻ para ler de novo. Elementos atribuídos a scenarios aparecem se pelo menos um dos seus scenarios estiver ligado.</p>
-    <div class="field"><label for="lyrSearch">Buscar</label><div class="ctl"><input type="search" id="lyrSearch" placeholder="Nome do layer ou scenario" autocomplete="off"></div></div>
-    <div id="layerUI"></div>
-    <label class="check"><input type="checkbox" id="autoSync">Atualizar o desenho do projeto automaticamente</label>
-
-    <h2>Área do modelo</h2>
-    <div class="field"><label for="areaMode">Limite</label><div class="ctl">
-      <select id="areaMode">
-        <option value="all">Sem limite</option><option value="project">Limite do projeto + entorno</option>
-        <option value="map">Área visível no mapa</option><option value="drawn">Área desenhada</option>
-      </select></div></div>
-    <div class="field" id="fBuffer"><label for="buffer">Entorno (m)</label><div class="ctl"><input type="range" id="buffer" min="0" max="500" step="5"><input type="number" id="bufferN" min="0" max="2000" step="5" aria-label="Entorno em metros"></div></div>
-    <div class="row"><button id="btnDrawArea">Desenhar no mapa</button><button id="btnMapArea">Usar área visível</button></div>
-    <label class="check"><input type="checkbox" id="areaOnMap">Mostrar o limite desenhado no mapa do Giraffe (editável lá: as edições voltam para cá)</label>
-    <label class="check"><input type="checkbox" id="cutAll">Cortar também o desenho do projeto (volumes, linhas e terreno)</label>
-    <label class="check"><input type="checkbox" id="areaLineOn">Desenhar a linha do limite</label>
-    <div class="field" id="fAreaLine"><label for="areaLineC">Linha do limite</label><div class="ctl"><input type="color" id="areaLineC" aria-label="Cor da linha do limite"><input type="number" id="areaLineW" min="0.1" max="12" step="0.1" aria-label="Espessura da linha do limite"><select id="areaLineD" aria-label="Traço da linha do limite"><option value="solid">Contínuo</option><option value="dash">Tracejado</option><option value="dot">Pontilhado</option><option value="dashdot">Traço-ponto</option></select></div></div>
-    <div class="field"><label for="baseSrc">Fonte do mapa base, 3D Buildings e árvores</label><div class="ctl"><select id="baseSrc"><option value="giraffe">Mapa do Giraffe</option><option value="osm">OpenStreetMap (pela área)</option></select></div></div>
-    <p class="hint">Tudo é cortado no limite, como numa maquete (o desenho do projeto também, se a opção acima estiver ligada). O limite desenhado fica salvo no projeto. Com “Mapa do Giraffe”, o mapa base, 3D Buildings e árvores vêm do que o mapa do Giraffe tem carregado (enquadre a área); se o Giraffe permitir leitura por área, ela é usada automaticamente. “OpenStreetMap” lê sempre a área inteira, independente da tela.</p>
-
-    <div class="grp" role="heading" aria-level="2">Mapa base</div>
-    <h2>Relevo do mapa base</h2>
-    <p class="hint">Ligue “Mapa base · relevo 3D” em Layers para ler o terreno 3D do Giraffe (o relevo que aparece com o 3D do mapa ligado). Ele vira superfície no desenho e é usado no solo cortado e no corte vertical.</p>
-    <div class="field"><label for="terrDz">Ajuste vertical (m)</label><div class="ctl"><input type="range" id="terrDz" min="-50" max="50" step="0.5"><input type="number" id="terrDzN" min="-2000" max="2000" step="0.5" aria-label="Ajuste vertical do relevo em metros"></div></div>
-    <div class="row"><button id="btnTerrReload">Ler o relevo de novo</button></div>
-    <p class="hint" id="terrInfo" aria-live="polite">A cota zero do relevo é a do centro da área do modelo; o ajuste sobe ou desce o relevo em relação aos volumes.</p>
-    <h2>Imagem do mapa / análise</h2>
-    <p class="hint">Para horas de sol ou o próprio mapa base: deixe a análise visível no Giraffe com norte para cima e capture. A imagem vai para o plano do terreno.</p>
-    <div class="field"><label for="viewSel">Vista do Giraffe</label><div class="ctl"><select id="viewSel"><option value="">— nenhuma —</option></select><button id="btnActivateView">Ativar</button></div></div>
-    <div class="row"><button class="primary" id="btnCaptureRaster">Capturar mapa visível</button><button id="btnImportRaster">Importar imagem</button><input type="file" id="fileRaster" accept="image/png,image/jpeg" hidden></div>
   </section>
 
-  <!-- ESTILO -->
-  <section class="panel" id="p-estilo" role="tabpanel" aria-labelledby="tab-estilo" hidden>
-    <div class="grp" role="heading" aria-level="2">Estilos</div>
-    <h2>Estilos salvos</h2>
-    <p class="hint">O estilo (tudo desta aba) é de cada vista. Salve o da vista ativa para reaplicar em outras vistas.</p>
-    <div class="field"><label for="libName">Nome</label><div class="ctl"><input type="text" id="libName" placeholder="Ex.: Diagrama ciano"><button id="btnLibSave">Salvar</button></div></div>
-    <div class="list" id="styleLibList"></div>
-
-    <h2>Padrão gráfico</h2>
-    <div class="field"><label for="palette">Paleta base</label><div class="ctl">
-      <select id="palette"><option value="paper">Papel — branco e preto</option><option value="kv">Destaque KV — projeto em ciano</option><option value="mono">Cinzas</option></select><button id="btnApplyPalette">Aplicar</button></div></div>
-    <div class="row"><button id="btnResetPalette">Restaurar padrão da paleta</button></div>
-    <p class="hint">Cada paleta guarda as edições feitas nela: trocar de paleta e voltar recupera o estilo anterior.</p>
-    <div class="field"><label for="colorMode">Cor dos volumes</label><div class="ctl">
-      <select id="colorMode"><option value="paleta">Por layer (paleta)</option><option value="giraffe">Cores do Giraffe, por layer</option><option value="uso">Por uso</option></select></div></div>
-
-    <div class="grp" role="heading" aria-level="2">Desenho</div>
-    <h2>Linhas e faces</h2>
-    <label class="check"><input type="checkbox" id="perfilOn" checked>Perfil padrão — desligado, os layers que seguem o padrão ficam sem perfil (os personalizados mantêm o seu)</label>
-    <div class="field"><label for="contourW">Perfil padrão</label><div class="ctl"><input type="range" id="contourW" min="0" max="6" step="0.1"><input type="number" id="contourWN" min="0" max="12" step="0.1" aria-label="Espessura do perfil"></div></div>
-    <label class="check"><input type="checkbox" id="perfilGroup" checked>Perfil só no contorno do conjunto (varandas e volumes encostados não recebem perfil)</label>
-    <label class="check"><input type="checkbox" id="mergeCoplanar" checked>Sem linhas de junção entre faces no mesmo plano e da mesma cor</label>
-    <label class="check"><input type="checkbox" id="stackJoin" checked>Mostrar a divisão entre volumes alinhados no mesmo plano (como linha de pavimento)</label>
-    <p class="hint">No conjunto, o perfil usa espessura, cor e traço do layer de maior volume.</p>
-    <div class="field"><label for="shade">Sombreamento</label><div class="ctl"><input type="range" id="shade" min="0" max="0.8" step="0.02"><input type="number" id="shadeN" min="0" max="0.8" step="0.02" aria-label="Intensidade do sombreamento das fachadas"></div></div>
-
-    <h2>Arestas ocultas</h2>
-    <label class="check"><input type="checkbox" id="hidOn">Mostrar as arestas escondidas dos volumes (tracejadas)</label>
-    <div class="field"><label for="hidW">Linha</label><div class="ctl"><input type="color" id="hidC" aria-label="Cor das arestas ocultas"><input type="number" id="hidW" min="0" max="12" step="0.1" aria-label="Espessura das arestas ocultas"><select id="hidDash" aria-label="Traço das arestas ocultas"><option value="dash">Tracejado</option><option value="dot">Pontilhado</option><option value="dashdot">Traço-ponto</option><option value="solid">Contínuo</option></select></div></div>
-    <p class="hint">Vale para todos os layers; cada layer pode mostrar, esconder ou ter cor e espessura próprias (Layers, abaixo).</p>
-
-    <div class="grp" role="heading" aria-level="2">Cortes</div>
-    <h2>Superfície de corte</h2>
-    <div class="field"><label for="cutMode">Preenchimento</label><div class="ctl"><select id="cutMode"><option value="element">Cor do próprio elemento</option><option value="custom">Cor única</option></select><input type="color" id="cutColor" aria-label="Cor da superfície de corte"></div></div>
-    <div class="field"><label for="cutHatch">Hachura</label><div class="ctl"><select id="cutHatch"><option value="none">Sem hachura</option><option value="diag">Diagonal</option><option value="cross">Cruzada</option></select><input type="color" id="cutHatchC" aria-label="Cor da hachura"></div></div>
-    <div class="field"><label for="cutSpacing">Espaçamento</label><div class="ctl"><input type="range" id="cutSpacing" min="2" max="30" step="0.5"><input type="number" id="cutSpacingN" min="2" max="80" step="0.5" aria-label="Espaçamento da hachura"></div></div>
-    <div class="field"><label for="cutLineW">Linha de corte</label><div class="ctl"><input type="number" id="cutLineW" min="0" max="12" step="0.1" placeholder="= perfil" aria-label="Espessura da linha de corte"><input type="color" id="cutLineC" aria-label="Cor da linha de corte"></div></div>
-    <p class="hint">Vale para o Corte horizontal e o Corte vertical (aba Vista).</p>
-    <h2>Terreno cortado</h2>
-    <div class="field"><label for="tcPreset">Aparência</label><div class="ctl"><select id="tcPreset"><option value="">Personalizada</option><option value="terra">Terra com pontilhado</option><option value="cinza">Cinza claro liso</option><option value="branco">Branco com hachura diagonal</option><option value="preto">Preto sólido</option><option value="concreto">Cinza com hachura cruzada</option></select></div></div>
-    <label class="check"><input type="checkbox" id="tcOn">Mostrar o terreno/relevo cortado no corte vertical</label>
-    <div class="field"><label for="tcColor">Preenchimento</label><div class="ctl"><input type="color" id="tcColor" aria-label="Cor do terreno cortado"><select id="tcHatch" aria-label="Hachura do terreno cortado"><option value="none">Sem hachura</option><option value="diag">Diagonal</option><option value="cross">Cruzada</option><option value="dots">Pontilhada (terra)</option></select><input type="color" id="tcHatchC" aria-label="Cor da hachura do terreno"></div></div>
-    <div class="field"><label for="tcSpacing">Espaçamento</label><div class="ctl"><input type="range" id="tcSpacing" min="2" max="30" step="0.5"><input type="number" id="tcSpacingN" min="2" max="80" step="0.5" aria-label="Espaçamento da hachura do terreno"></div></div>
-    <div class="field"><label for="tcDepth">Profundidade (m)</label><div class="ctl"><input type="range" id="tcDepth" min="0.5" max="40" step="0.5"><input type="number" id="tcDepthN" min="0.2" max="300" step="0.5" aria-label="Profundidade abaixo do ponto mais baixo do perfil"></div></div>
-    <label class="check"><input type="checkbox" id="tcLineOn">Mostrar a linha do perfil do terreno cortado</label>
-    <div class="field"><label for="tcLineW">Linha do perfil</label><div class="ctl"><input type="number" id="tcLineW" min="0" max="12" step="0.1" aria-label="Espessura da linha do perfil do terreno"><input type="color" id="tcLine" aria-label="Cor da linha do perfil do terreno"></div></div>
-    <label class="check"><input type="checkbox" id="tpOn">Mostrar o perfil do terreno por cima dos edifícios</label>
-    <div class="field"><label for="tpW">Linha sobreposta</label><div class="ctl"><input type="number" id="tpW" min="0.1" max="12" step="0.1" aria-label="Espessura da linha do perfil sobreposta"><input type="color" id="tpC" aria-label="Cor da linha do perfil sobreposta"><select id="tpD" aria-label="Tipo da linha do perfil sobreposta"><option value="dash">Tracejada</option><option value="dot">Pontilhada</option><option value="dashdot">Traço-ponto</option><option value="solid">Contínua</option></select></div></div>
-    <p class="hint">O perfil segue o relevo (elementos com patch do Giraffe); sem relevo, usa o plano do terreno. A profundidade conta a partir do ponto mais baixo do perfil.</p>
-    <h2>Corte do solo</h2>
-    <label class="check"><input type="checkbox" id="soilOn">Mostrar o solo cortado na área do modelo (efeito maquete)</label>
-    <div class="field"><label for="soilDepth">Profundidade (m)</label><div class="ctl"><input type="range" id="soilDepth" min="1" max="40" step="0.5"><input type="number" id="soilDepthN" min="0.5" max="200" step="0.5" aria-label="Profundidade do corte do solo"></div></div>
-    <div class="field"><label for="soilColor">Cores</label><div class="ctl"><input type="color" id="soilColor" aria-label="Cor do solo"><input type="color" id="soilLine" aria-label="Cor da linha do corte"></div></div>
-    <p class="hint">Precisa de uma Área do modelo com limite (aba Conteúdo). As camadas e o mapa base já são cortados nesse limite.</p>
-
-    <div class="grp" role="heading" aria-level="2">Ambiente</div>
-    <h2>Fundo e terreno</h2>
-    <div class="field"><label for="bg">Fundo</label><div class="ctl"><input type="color" id="bg" aria-label="Cor de fundo"><label class="check" style="flex:1"><input type="checkbox" id="bgT">Transparente</label></div></div>
-    <div class="field"><label for="groundFill">Terreno</label><div class="ctl"><input type="color" id="groundFill" aria-label="Cor do plano do terreno"><label class="check" style="flex:1"><input type="checkbox" id="ground">Plano na área</label></div></div>
-    <div class="field"><label for="rasterOp">Imagem do mapa</label><div class="ctl"><input type="range" id="rasterOp" min="0" max="1" step="0.05"><input type="number" id="rasterOpN" min="0" max="1" step="0.05" aria-label="Opacidade da imagem do mapa"></div></div>
-    <label class="check"><input type="checkbox" id="drapeRoofs">Aplicar a imagem também nas coberturas</label>
-    <label class="check"><input type="checkbox" id="north">Indicação de norte</label>
-    <div id="northBox">
-      <div class="field"><label for="northStyle">Símbolo</label><div class="ctl"><select id="northStyle"></select></div></div>
-      <div class="field"><label for="northSize">Tamanho</label><div class="ctl"><input type="range" id="northSize" min="24" max="200" step="2"><input type="number" id="northSizeN" min="16" max="400" step="2" aria-label="Tamanho do norte"></div></div>
-      <div class="field"><label for="northC1">Cores</label><div class="ctl"><input type="color" id="northC1" aria-label="Cor principal do norte"><input type="color" id="northC2" aria-label="Cor secundária do norte"><label class="check" style="flex:1"><input type="checkbox" id="northLabel">Letra N</label></div></div>
-      <div class="field"><label for="northPos">Posição</label><div class="ctl"><select id="northPos"><option value="br">Inferior direito</option><option value="tr">Superior direito</option><option value="bl">Inferior esquerdo</option><option value="tl">Superior esquerdo</option></select></div></div>
-    </div>
-    <h2>Sombra projetada</h2>
-    <label class="check"><input type="checkbox" id="shOn">Mostrar sombra projetada</label>
-    <div id="shBox">
-      <label class="check"><input type="checkbox" id="shBldg">Projetar também sobre os edifícios (coberturas e fachadas)</label>
-      <p class="hint" id="shBldgSt">Em modelos grandes o cálculo leva alguns segundos e roda em segundo plano.</p>
-      <div class="field"><label for="shDay">Data</label><div class="ctl"><select id="shDay"><option value="06-21">Solstício de inverno (21/06)</option><option value="03-21">Equinócio (21/03)</option><option value="12-21">Solstício de verão (21/12)</option><option value="custom">Outra data</option></select></div></div>
-      <div class="field" id="fShDate" hidden><label for="shDate">Outra data</label><div class="ctl"><input type="date" id="shDate"></div></div>
-      <div class="field"><label for="shTime">Hora</label><div class="ctl"><input type="range" id="shTime" min="300" max="1200" step="5" aria-valuetext=""><output id="shTimeOut" for="shTime" class="out"></output></div></div>
-      <div class="field"><label for="shOp">Intensidade</label><div class="ctl"><input type="range" id="shOp" min="0.05" max="0.9" step="0.05"><input type="color" id="shColor" aria-label="Cor da sombra"></div></div>
-      <div class="field"><label for="shTz">Fuso (UTC)</label><div class="ctl"><input type="number" id="shTz" min="-12" max="14" step="1"><span class="out" id="sunInfo"></span></div></div>
-      <div class="lbl" style="font-size:13px;color:var(--md-sys-color-on-surface-variant);margin:8px 0 4px">Layers que projetam sombra</div>
-      <div class="list" id="shLayers"></div>
-    </div>
-
-    <div class="grp" role="heading" aria-level="2">Por layer</div>
-    <h2>Layers</h2>
-    <p class="hint" id="styleHint"></p>
-    <div class="field"><label for="styleSearch">Buscar</label><div class="ctl"><input type="search" id="styleSearch" placeholder="Nome do layer" autocomplete="off"></div></div>
-    <label class="check"><input type="checkbox" id="styleOnlyOn" checked>Só os layers ligados nesta vista</label>
-    <div id="usageUI"></div>
-    <div id="styleUI"></div>
-  </section>
-
-  <!-- EXPORTAR -->
   <section class="panel" id="p-export" role="tabpanel" aria-labelledby="tab-export" hidden>
     <div class="grp" role="heading" aria-level="2">Saída</div>
     <h2>Arquivo</h2>
@@ -596,14 +611,20 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V79 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V81 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V79 */
+/* KV Axonometria — Beta V81 */
+/* V81: Seção "Luz e sombra" no Estilo — sombreamento das faces (ligar/desligar, intensidade e cor) junto com a sombra projetada.
+   V80 (anterior): */
+/* V80: Aba própria "Documentação" (depois de Estilo) com toda a cotagem; mostrar/ocultar nº e nome de cada pavimento
+   direto na tabela (olho ao lado do campo: vazio = padrão, editado = texto, oculto = some do desenho);
+   removidos os botões redundantes (selecionar todos/limpar, ocultar, nível nos selecionados).
+   V79 (anterior): */
 /* V79: Coluna "Mostrar" na tabela (deixar de documentar um piso: some da cadeia, dos nomes e dos níveis, sem renumerar);
    lista de elementos do conjunto com caixas (tirar/incluir elementos, inclusive vizinhos e pisos sobrepostos, sem depender
    da seleção do Giraffe); avisos ao somar/tirar seleção; haste e linha do símbolo de nível com contraste automático.
@@ -792,7 +813,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V79';
+const VERSION = 'V81';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1529,6 +1550,7 @@ function annS() {
     ['chain', 'total', 'names', 'title', 'lvl', 'side', 'txt', 'tpl', 'wP', 'wS'].forEach((k) => delete a[k]);
   }
   for (const k of Object.keys(ANN0)) if (a[k] === undefined) a[k] = cloneJ(ANN0[k]);
+  for (const [t, h] of [['txtN', 'hidN'], ['txtU', 'hidU']]) for (const [k, v] of Object.entries(a[t] || {})) if (v === '') { (a[h] = a[h] || {})[k] = true; delete a[t][k]; } // V80: texto vazio = oculto → marcador próprio
   a.pos = { ...ANN0.pos, ...a.pos }; if (!a.ref || typeof a.ref !== 'object') a.ref = cloneJ(ANN0.ref); return a;
 }
 const annNum = (v, d) => { const r = +Math.abs(v).toFixed(d); const s = r.toFixed(d).replace('.', ','); return v < 0 && r !== 0 ? '-' + s : s; };
@@ -1636,7 +1658,7 @@ function annBuild(o) {
       for (const el of ['chain', 'total', 'lvl']) if (P(el) === sd) { XS[el] = x; used.push(el); x += sg * (el === 'lvl' ? lvW : gap); }
       SIDE[sd] = { sg, edge, used, txt: used.length && used[used.length - 1] !== 'lvl' ? x - sg * gap + sg * off : x }; }
     // textos dos pavimentos (antes da arrumação, para saber a largura)
-    const pn = P('num'), pu = P('name'); const LT = fl.floors.map((f) => { const autoN = annPav(a, f.k), autoU = annUse(a, f.use); const ovN = a.txtN?.[f.key], ovU = a.txtU?.[f.key]; const nT = ovN == null ? autoN : annFill(a, ovN, f.k, f.use), uT = ovU == null ? autoU : annFill(a, ovU, f.k, f.use); return { autoN, autoU, ovN, ovU, nT, uT, jT: [nT, uT].filter(Boolean).join(a.sep ?? ' – ') }; });
+    const pn = P('num'), pu = P('name'); const LT = fl.floors.map((f) => { const autoN = annPav(a, f.k), autoU = annUse(a, f.use); const ovN = a.txtN?.[f.key], ovU = a.txtU?.[f.key]; const hN = !!a.hidN?.[f.key], hU = !!a.hidU?.[f.key]; const nT = hN ? '' : ovN == null ? autoN : annFill(a, ovN, f.k, f.use), uT = hU ? '' : ovU == null ? autoU : annFill(a, ovU, f.k, f.use); return { autoN, autoU, ovN, ovU, nT, uT, hN, hU, jT: [nT, uT].filter(Boolean).join(a.sep ?? ' – ') }; });
     const twMax = (k) => Math.max(0, ...LT.map((t) => String(t[k] || '').length)) * fs * 0.56;
     // meio: itens lado a lado, centrados no edifício, sem sobreposição
     const MID = {}; { const it = []; const gm = Math.max(4, fs * 0.6);
@@ -1670,8 +1692,8 @@ function annBuild(o) {
       nx += DX(mk);
       ANN_AK = [f.key, 'name']; TCOL = col || null; g += tx(nx, ny, s, anc); TCOL = null; if (!S._pubRect) { const w = s.length * fs * 0.55; const x0 = anc === 'end' ? nx - w : anc === 'middle' ? nx - w / 2 : nx; S._annNameHits.push({ key: f.key, set: set.id, x0, x1: x0 + w, y0: ny - fs * 0.85, y1: ny + fs * 0.2 }); lbAdd(mk, x0, x0 + w, ny - fs * 0.85, ny + fs * 0.2); } };
     fl.floors.forEach((f, fi) => {
-      const { autoN, autoU, ovN, ovU, nT, uT, jT } = LT[fi];
-      rows.push({ ...f, autoN, autoU, ovN, ovU, nT, uT, lvl: showLv(f.i), cN: a.colN?.[f.key], cU: a.colU?.[f.key] });
+      const { autoN, autoU, ovN, ovU, nT, uT, hN, hU, jT } = LT[fi];
+      rows.push({ ...f, autoN, autoU, ovN, ovU, nT, uT, hN, hU, lvl: showLv(f.i), cN: a.colN?.[f.key], cU: a.colU?.[f.key] });
       const ya = Y(f.z0), yb = Y(f.z1);
       const cN = a.colN?.[f.key], cU = a.colU?.[f.key];
       if (pn !== 'off' && pn === pu) place(pn, jT, f, ya, yb, cU || cN, 'lab');
@@ -1874,6 +1896,7 @@ function annSyncUI() {
 }
 S._annSel = new Set(); let annListSig = '';
 function annCurSet() { const L = S._annLast || []; const a = S.view.ann || {}; return L.find((s) => s.id === a._pick) || L[0] || null; }
+const annEye = (off) => `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${off ? '<path d="M4 4l16 16"/>' : ''}</svg>`;
 function annListUI(force) {
   const box = document.getElementById('annFloors'); if (!box) return; const a = S.view.ann || {}; const L = S._annLast || [];
   const set = annCurSet(); const cur = set?.id || '';
@@ -1887,14 +1910,14 @@ function annListUI(force) {
   const dec = Math.max(0, Math.min(3, +a.dec || 0));
   box.innerHTML = set.floors.slice().reverse().map((f) => { const zs = annLvStr(a, set.fl, f.z0, dec); const lab = f.top ? 'Topo' : f.nT || f.autoN; const fixed = f.top || f.key === set.fl.first || (!f.hidden && f.i === set.t);
     if (f.hidden) return `<div class="annrow off" role="row"><span role="cell"></span><span role="cell"><input type="checkbox" data-annsh="${esc(f.key)}" aria-label="Documentar ${esc(f.autoN)}"></span><span role="cell"></span><span role="cell"></span><span role="cell" class="z">${esc(zs)}</span><span role="cell" class="z">${esc(f.autoN)}</span><span role="cell" class="z">não documentado</span></div>`;
-    return `<div class="annrow${f.ovU === '' ? ' hid' : ''}" role="row">
+    return `<div class="annrow" role="row">
       <span role="cell"><input type="checkbox" data-annck="${esc(f.key)}" aria-label="Selecionar ${esc(lab)}"${S._annSel.has(f.key) ? ' checked' : ''}${f.top ? ' disabled' : ''}></span>
       <span role="cell"><input type="checkbox" data-annsh="${esc(f.key)}" aria-label="Documentar ${esc(lab)}" checked${fixed ? ' disabled title="Base, térreo e topo são sempre documentados"' : ''}></span>
       <span role="cell"><input type="checkbox" data-annlv="${esc(f.key)}" aria-label="Cota de nível em ${esc(lab)}"${f.lvl ? ' checked' : ''}></span>
       <span role="cell"><input type="radio" name="annTerreo" data-annter="${f.z0.toFixed(2)}" aria-label="Térreo em ${esc(lab)}"${f.i === set.t ? ' checked' : ''}></span>
       <span role="cell" class="z">${esc(zs)}</span>
-      <span role="cell">${f.top ? '<span class="z">Topo</span>' : `<input type="text" data-anntn="${esc(f.key)}" value="${esc(f.ovN ?? '')}" placeholder="${esc(f.ovN === '' ? '(oculto)' : f.autoN)}" aria-label="Nº do pavimento ${esc(f.autoN)}"${f.cN ? ` style="color:${esc(f.cN)}"` : ''}>`}</span>
-      <span role="cell">${f.top ? '' : `<input type="text" data-anntu="${esc(f.key)}" value="${esc(f.ovU ?? '')}" placeholder="${esc(f.ovU === '' ? '(oculto)' : f.autoU || '—')}" aria-label="Nome do pavimento ${esc(f.autoN)}"${f.cU ? ` style="color:${esc(f.cU)}"` : ''}>`}</span></div>`; }).join('');
+      <span role="cell">${f.top ? '<span class="z">Topo</span>' : `<span class="annfld${f.hN ? ' off' : ''}"><input type="text" data-anntn="${esc(f.key)}" value="${esc(f.ovN ?? '')}" placeholder="${esc(f.autoN)}" aria-label="Nº do pavimento ${esc(f.autoN)}"${f.cN ? ` style="color:${esc(f.cN)}"` : ''}><button type="button" class="annvis" data-annhn="${esc(f.key)}" aria-pressed="${!f.hN}" aria-label="${f.hN ? 'Mostrar' : 'Ocultar'} o nº ${esc(f.autoN)} no desenho" title="${f.hN ? 'Oculto no desenho' : 'Visível no desenho'}">${annEye(f.hN)}</button></span>`}</span>
+      <span role="cell">${f.top ? '' : `<span class="annfld${f.hU ? ' off' : ''}"><input type="text" data-anntu="${esc(f.key)}" value="${esc(f.ovU ?? '')}" placeholder="${esc(f.autoU || '—')}" aria-label="Nome do pavimento ${esc(f.autoN)}"${f.cU ? ` style="color:${esc(f.cU)}"` : ''}><button type="button" class="annvis" data-annhu="${esc(f.key)}" aria-pressed="${!f.hU}" aria-label="${f.hU ? 'Mostrar' : 'Ocultar'} o nome de ${esc(f.autoN)} no desenho" title="${f.hU ? 'Oculto no desenho' : 'Visível no desenho'}">${annEye(f.hU)}</button></span>`}</span></div>`; }).join('');
 }
 function annCommit(full) { if (full) annSyncUI(); render(); persist(); if (full) annListUI(true); }
 async function annSelIds() { if (S.mode === 'demo') return (window.__annDemoSel || []).map(String); let fs = []; try { const r = await call('getSelectedFeatures', [], 10000); fs = Array.isArray(r) ? r : r?.features || []; } catch (e) { log('getSelectedFeatures: ' + e.message, true); } return fs.map((f) => (typeof f === 'object' ? featId(f) : String(f))).filter(Boolean); }
@@ -1986,19 +2009,15 @@ function annBind() {
     if (t.dataset.annter && set) { A.terreo = A.terreo || {}; A.terreo[set.id] = +t.dataset.annter; annCommit(false); annListUI(true); return; }
     const k = t.dataset.anntn || t.dataset.anntu; if (!k) return; const store = t.dataset.anntn ? (A.txtN = A.txtN || {}) : (A.txtU = A.txtU || {}); if (t.value.trim()) store[k] = t.value; else delete store[k]; annCommit(false); annListUI(true); };
   $('#annSelAllCk').onchange = (e) => { const s = annCurSet(); if (!s) return; if (e.target.checked) s.floors.forEach((f) => { if (!f.top && !f.hidden) S._annSel.add(f.key); }); else S._annSel.clear(); annListUI(true); drawOverlay(); };
+  $('#annFloors').addEventListener('click', (e) => { const b = e.target.closest('[data-annhn],[data-annhu]'); if (!b) return; const A = a(); const k = b.dataset.annhn || b.dataset.annhu; const h = b.dataset.annhn ? (A.hidN = A.hidN || {}) : (A.hidU = A.hidU || {}); if (h[k]) delete h[k]; else h[k] = true; const sel = b.dataset.annhn ? `[data-annhn="${CSS.escape(k)}"]` : `[data-annhu="${CSS.escape(k)}"]`; annCommit(false); annListUI(true); document.querySelector('#annFloors ' + sel)?.focus(); });
   $('#annShAllCk').onchange = (e) => { const s = annCurSet(); if (!s) return; const A = a(); A.hideFl = A.hideFl || {}; s.floors.forEach((f) => { if (e.target.checked) delete A.hideFl[f.key]; else if (!f.top && f.key !== s.fl.first && !(f.i === s.t && !f.hidden)) A.hideFl[f.key] = true; }); if (!e.target.checked) S._annSel.clear(); annCommit(false); annListUI(true); };
   $('#annLvAllCk').onchange = (e) => { const s = annCurSet(); if (!s) return; const A = a(); A.lvOn = A.lvOn || {}; s.floors.forEach((f) => { if (!f.hidden) A.lvOn[f.key] = e.target.checked; }); annCommit(false); annListUI(true); };
   $('#btnAnnTerAuto').onclick = () => { const set = annCurSet(); if (!set) return; const A = a(); if (A.terreo) delete A.terreo[set.id]; annCommit(false); annListUI(true); };
-  $('#btnAnnSelAll').onclick = () => { const s = annCurSet(); if (!s) return; s.floors.forEach((f) => { if (!f.top && !f.hidden) S._annSel.add(f.key); }); annListUI(true); };
-  $('#btnAnnSelNone').onclick = () => { S._annSel.clear(); annListUI(true); drawOverlay(); };
   $('#btnAnnSelUse').onclick = () => { const s = annCurSet(); if (!s) return; const us = new Set(s.floors.filter((f) => S._annSel.has(f.key)).map((f) => annCat(f.use)?.full)); if (!us.size) { toast('Marque um pavimento do uso desejado primeiro.'); return; } s.floors.forEach((f) => { if (!f.top && us.has(annCat(f.use)?.full)) S._annSel.add(f.key); }); annListUI(true); };
   const bulk = (fn) => { if (!S._annSel.size) { toast('Marque um ou mais pavimentos na coluna Sel.'); return; } const A = a(); for (const k of S._annSel) fn(A, k); annCommit(false); annListUI(true); };
   const col = (A) => ($('#annBulkCol').value === 'N' ? (A.txtN = A.txtN || {}) : (A.txtU = A.txtU || {}));
   $('#btnAnnApply').onclick = () => { const v = $('#annBulk').value; if (!v.trim()) { toast('Escreva o texto (pode usar {n}, {pav} e {uso}).'); return; } bulk((A, k) => (col(A)[k] = v)); };
-  $('#btnAnnHide').onclick = () => bulk((A, k) => (col(A)[k] = ''));
-  $('#btnAnnReset').onclick = () => bulk((A, k) => delete col(A)[k]);
-  $('#btnAnnLvAll').onclick = () => bulk((A, k) => ((A.lvOn = A.lvOn || {})[k] = true));
-  $('#btnAnnLvNone').onclick = () => bulk((A, k) => ((A.lvOn = A.lvOn || {})[k] = false));
+  $('#btnAnnReset').onclick = () => bulk((A, k) => { delete col(A)[k]; const h = $('#annBulkCol').value === 'N' ? A.hidN : A.hidU; if (h) delete h[k]; });
   annBind2(); annBind3();
 }
 
@@ -2512,7 +2531,7 @@ function robustItemsBox() {
 
 function render(fast = false) {
   ensureStyles(); if (S._terr && isVis('map|' + TERR_KEY)) buildTerrItems(false);
-  const V = makeView(S.view); const R = areaRect(); const st = S.style; const LS = S.lstyle;
+  const V = makeView(S.view); const R = areaRect(); const st = S.style; const LS = S.lstyle; const SHV = st.shadeOn === false ? 0 : +st.shade || 0; const SHC = /^#[0-9a-f]{6}$/i.test(st.shadeC || '') ? st.shadeC : '#000000';
   const W = S.W, H = S.H;
   const fb = fitBox(V, R);
   if (!fb) { drawEmpty(); drawOverlay(); return; }
@@ -2562,8 +2581,8 @@ function render(fast = false) {
       for (const sg of segs) { if (sg[0] > cur + 1e-3) full.push([cur, 0, sg[0], 0]); full.push(sg); cur = Math.max(cur, sg[2]); }
       if (cur < len - 1e-3) full.push([cur, 0, len, 0]);
       if (segs.length) anyRelief = true; for (const sg of full) zmin = Math.min(zmin, sg[1], sg[3]);
-      const lam = (nx * Lx + ny * Ly) / Ll; const tone = st.shade * (1 - (lam + 1) / 2) * 1.25;
-      sides.push({ a, b, tx, ty, len, full, fill: mix(sc0, '#000000', Math.min(0.6, Math.max(0, tone))) }); }
+      const lam = (nx * Lx + ny * Ly) / Ll; const tone = SHV * (1 - (lam + 1) / 2) * 1.25;
+      sides.push({ a, b, tx, ty, len, full, fill: mix(sc0, SHC, Math.min(0.6, Math.max(0, tone))) }); }
     if (!anyRelief) { // terreno plano: como antes (desenhado sob o modelo)
       for (const sd of sides) { const { a, b } = sd; ground.push({ t: 'poly', g: 'Corte do solo', rings: [[V.P(a[0], a[1], 0), V.P(b[0], b[1], 0), V.P(b[0], b[1], -d), V.P(a[0], a[1], -d)]], fill: sd.fill, fop: 1, stroke: sl, sw: 0.8, dash: 'solid' }); }
     } else { // com relevo: faces com profundidade (encobrem e são encobertas corretamente) + linhas de perfil/base
@@ -2671,12 +2690,12 @@ function render(fast = false) {
         const nx = dy / len, ny = -dx / len; const isF = nx * V.fx + ny * V.fy < -1e-4; fr.push(isF); wf.push(null);
         if (!isF || V.plan) continue;
         let tone;
-        if (shs) { const lit = nx * shs[0] + ny * shs[1]; tone = st.shade * (lit > 0 ? (1 - lit) * 0.6 : 1); }
-        else { const lam = (nx * Lx + ny * Ly) / Ll; tone = st.shade * (1 - (lam + 1) / 2) * 1.25; }
+        if (shs) { const lit = nx * shs[0] + ny * shs[1]; tone = SHV * (lit > 0 ? (1 - lit) * 0.6 : 1); }
+        else { const lam = (nx * Lx + ny * Ly) / Ll; tone = SHV * (1 - (lam + 1) / 2) * 1.25; }
         const q = [P3(a[0], a[1], it.z0), P3(b[0], b[1], it.z0), P3(b[0], b[1], it.z1), P3(a[0], a[1], it.z1)];
         const onCut = it.vc && Math.abs(it.vc.nx * a[0] + it.vc.ny * a[1] - it.vc.d) < 1e-3 && Math.abs(it.vc.nx * b[0] + it.vc.ny * b[1] - it.vc.d) < 1e-3;
         const ctW = onCut ? (st.cut || {}) : null; if (ctW) { cutUsed = true; cutWalls.push([a, b, it.z0, it.z1, null]); }
-        const wc = fill === 'none' ? 'none' : ctW ? (ctW.mode === 'custom' ? (ctW.color || '#1B1B1B') : fill) : mix(fill, '#000000', Math.min(0.9, Math.max(0, tone)));
+        const wc = fill === 'none' ? 'none' : ctW ? (ctW.mode === 'custom' ? (ctW.color || '#1B1B1B') : fill) : mix(fill, SHC, Math.min(0.9, Math.max(0, tone)));
         const wface = addFace([q], { t: 'poly', g, rings: [q], fill: wc, fop: L.fillOp, ...faceStroke(L, wc, opaque) }, ctW && ctW.hatch && ctW.hatch !== 'none' ? [{ t: 'poly', g, rings: [q], fill: `url(#kvhatch-${ctW.hatch})`, fop: 1, stroke: 'none', sw: 0, noMerge: true }] : null); if (ctW) cutWalls[cutWalls.length - 1][4] = wface; wface.opaque = opaque; wface.gid = gid; wface.pl = [nx, ny, 0, nx * a[0] + ny * a[1]]; wface.it = it; wf[i] = wface; wface.shk = pIdx + ':' + front.length + ':' + i; wface.shw = { a, tx: dx / len, ty: dy / len }; wface.shFill = wc;
       }
       front.push(fr);
@@ -2729,7 +2748,7 @@ function render(fast = false) {
         const [a, b, c] = f; const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
         let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const nl = Math.hypot(nx, ny, nz); if (nl < 1e-12) continue; nx /= nl; ny /= nl; nz /= nl;
         if (V.depth(nx, ny, nz) - d0 > 1e-6) continue; // de costas
-        const lam = nx * L3[0] + ny * L3[1] + nz * L3[2]; const tone = Math.round(Math.min(0.85, Math.max(0, st.shade * (1 - (lam + 1) / 2) * 1.3)) * 50) / 50; const col = fill === 'none' ? 'none' : mix(fill, '#000000', tone);
+        const lam = nx * L3[0] + ny * L3[1] + nz * L3[2]; const tone = Math.round(Math.min(0.85, Math.max(0, SHV * (1 - (lam + 1) / 2) * 1.3)) * 50) / 50; const col = fill === 'none' ? 'none' : mix(fill, SHC, tone);
         const r3 = f.map((p) => P3(p[0], p[1], p[2]));
         const mf = addFace([r3], { t: 'poly', g, rings: [r3], fill: col, fop, stroke: fop >= 0.95 ? col : 'none', sw: fop >= 0.95 ? 0.9 : 0, dash: 'solid' }, null, false); mf.opaque = fop >= OPQ; mf.shk = 'm' + mi + ':' + fi; mf.shFill = col;
         continue;
@@ -2749,7 +2768,7 @@ function render(fast = false) {
     const c = P3(x, y, it.zc); const ring = [];
     for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2; ring.push([c[0] + it.r * Math.cos(a), c[1] + it.r * Math.sin(a), c[2] - it.r * 0.7]); }
     const fill = fillOf(it);
-    addFace([ring], { t: 'poly', g, rings: [ring], fill, fop: L.fillOp, stroke: L.stroke, sw: L.strokeW, dash: 'solid' }, st.shade > 0 && fill !== 'none' ? [{ t: 'poly', g, rings: [ring.map((p, k) => { const a = (k / 24) * Math.PI * 2; return [c[0] + it.r * 0.82 * Math.cos(a) + it.r * 0.16, c[1] + it.r * 0.82 * Math.sin(a) + it.r * 0.16]; })], fill: mix(fill, '#000000', Math.min(0.5, st.shade * 0.6)), fop: L.fillOp, stroke: 'none', sw: 0, clipCircle: { c, r: it.r } }] : null).opaque = L.fillOp >= OPQ;
+    addFace([ring], { t: 'poly', g, rings: [ring], fill, fop: L.fillOp, stroke: L.stroke, sw: L.strokeW, dash: 'solid' }, SHV > 0 && fill !== 'none' ? [{ t: 'poly', g, rings: [ring.map((p, k) => { const a = (k / 24) * Math.PI * 2; return [c[0] + it.r * 0.82 * Math.cos(a) + it.r * 0.16, c[1] + it.r * 0.82 * Math.sin(a) + it.r * 0.16]; })], fill: mix(fill, SHC, Math.min(0.5, SHV * 0.6)), fop: L.fillOp, stroke: 'none', sw: 0, clipCircle: { c, r: it.r } }] : null).opaque = L.fillOp >= OPQ;
   }
 
   // V43: sombra sobre coberturas e fachadas (calculada no mundo, independente da vista; cache por sol + volumes)
@@ -4233,6 +4252,7 @@ function syncUI() {
   const al = st.areaLine || {}; $('#cutAll').checked = S.area.cutAll !== false; $('#areaOnMap').checked = S.area.onMap !== false; $('#areaLineOn').checked = !!al.on; $('#fAreaLine').hidden = !al.on; $('#areaLineC').value = al.color || '#1B1B1B'; $('#areaLineW').value = al.w ?? 1.2; $('#areaLineD').value = al.dash || 'dash';
   $('#cropOn').checked = c.on; $('#cropRatio').value = c.ratio; $('#cropShowOut').checked = c.showOut; $('#fCropCustom').hidden = c.ratio !== 'custom'; $('#cropCW').value = c.cw; $('#cropCH').value = c.ch;
   $('#shOn').checked = st.sh.on; $('#shBldg').checked = st.sh.bldg === true; $('#shBox').hidden = !st.sh.on; $('#shDay').value = st.sh.day; $('#fShDate').hidden = st.sh.day !== 'custom'; $('#shDate').value = st.sh.date;
+  $('#shadeOn').checked = st.shadeOn !== false; $('#shadeBox').hidden = st.shadeOn === false; $('#shadeC').value = toHex(st.shadeC || '#000000');
   $('#shTimeOut').textContent = hhmm(st.sh.min); $('#shTime').setAttribute('aria-valuetext', hhmm(st.sh.min)); $('#shColor').value = st.sh.color; $('#shTz').value = st.sh.tz;
   $$('.quadrow button[data-az]').forEach((b) => b.setAttribute('aria-pressed', String(Math.round(v.az - (v._off || 0)) === +b.dataset.az)));
   $$('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === S.tool))); $('#stage').dataset.tool = S.tool;
@@ -4437,6 +4457,8 @@ function wireUI() {
   const after = (f) => { scheduleRender(f); if (!f) persist(); };
   bindRange('contourW', () => S.style.contourW, (v) => { S.style.contourW = v; }, after);
   bindRange('shade', () => S.style.shade, (v) => { S.style.shade = v; }, after);
+  $('#shadeOn').onchange = (e) => { S.style.shadeOn = e.target.checked; syncUI(); render(); persist(); };
+  $('#shadeC').oninput = (e) => { S.style.shadeC = e.target.value; scheduleRender(true); }; $('#shadeC').onchange = (e) => { S.style.shadeC = e.target.value; render(); persist(); };
   bindRange('rasterOp', () => S.style.rasterOp, (v) => { S.style.rasterOp = v; }, after);
   bindRange('shTime', () => S.style.sh.min, (v) => { S.style.sh.min = v; $('#shTimeOut').textContent = hhmm(v); $('#shTime').setAttribute('aria-valuetext', hhmm(v)); }, after);
   bindRange('shOp', () => S.style.sh.op, (v) => { S.style.sh.op = v; }, after);
