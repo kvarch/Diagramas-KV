@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V82</title>
+<title>KV Axonometria — Beta V83</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -344,6 +344,8 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
       <div class="field"><label for="vcOff">Deslocar plano (m)</label><div class="ctl"><input type="range" id="vcOff" min="-100" max="100" step="0.5"><input type="number" id="vcOffN" min="-2000" max="2000" step="0.5" aria-label="Deslocamento do plano de corte em metros"></div></div>
       <label class="check"><input type="checkbox" id="vcMap">Mostrar a linha de corte no mapa do Giraffe</label>
       <p class="hint" id="vcInfo" aria-live="polite"></p>
+      <p class="hint" id="vcProf" aria-live="polite"></p>
+      <div class="row" id="vcTerrRow" hidden><button id="btnVcTerr">Baixar o relevo de novo para toda a linha</button></div>
     </div>
     <p class="hint">“Usar linha do Giraffe”: desenhe uma linha com a ferramenta de linha do próprio Giraffe (com prévia), selecione-a e clique no botão — ou clique no botão e escolha a linha no mapa. A linha define o plano; as setas no mapa indicam para onde se olha. "Olhar para o corte" muda a projeção para Elevação de frente para o plano. O terreno cortado e as faces cortadas seguem Estilo › Terreno cortado e Superfície de corte.</p>
     </section>
@@ -613,14 +615,18 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V82 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V83 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V82 */
+/* KV Axonometria — Beta V83 */
+/* V83: Perfil do terreno em toda a linha de corte — relevo baixado até ~6 km (antes cortava em 2 km em volta do modelo),
+   zoom dos tiles reduzido automaticamente em vez de falhar; trechos sem relevo do mapa base completados pelos elementos
+   com patch; aviso na aba Vista de quantos metros da linha têm relevo e botão para baixar o relevo de novo.
+   V82 (anterior): */
 /* V82: "Fundo transparente nas vistas publicadas" (Exportar › Publicar, ligado por padrão, vale para todas as versões) —
    o SVG publicado no KV Pranchas sai sem retângulo de fundo, mesmo que a vista use fundo colorido na tela.
    V81 (anterior): */
@@ -818,7 +824,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V82';
+const VERSION = 'V83';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -2268,6 +2274,10 @@ function vcTerrainProfile(VC, pre) {
     return [[VC.P0[0] + VC.tx * c0, VC.P0[1] + VC.ty * c0, zAt(c0)], [VC.P0[0] + VC.tx * c1, VC.P0[1] + VC.ty * c1, zAt(c1)]]; };
   let segs = []; let src = '';
   if (useBase) { src = 'relevo do mapa base'; for (const t of T.tris) { const a = sd(t[0]), b = sd(t[1]), c = sd(t[2]); if ((a > 0 && b > 0 && c > 0) || (a < 0 && b < 0 && c < 0)) continue; const s = cut(t.map((p) => [p[0], p[1], p[2] - T.zRef + dz])); if (s) segs.push(s); } }
+  if (segs.length && meshes.length) { // completa os vãos do relevo base com os elementos com patch
+    const iv = segs.map(([P, Q]) => { const a = u(P), b = u(Q); return [Math.min(a, b), Math.max(a, b)]; }).sort((p, q) => p[0] - q[0]); const un = []; for (const [a, b] of iv) { const l = un[un.length - 1]; if (l && a <= l[1] + 0.05) l[1] = Math.max(l[1], b); else un.push([a, b]); }
+    const gaps = []; let c0 = 0; for (const [a, b] of un) { if (a > c0 + 0.2) gaps.push([c0, a]); c0 = Math.max(c0, b); } if (c0 < L - 0.2) gaps.push([c0, L]);
+    if (gaps.length) { let add = 0; for (const m of meshes) for (const f of m.faces) { const s = cut(f); if (!s) continue; const a = u(s[0]), b = u(s[1]); for (const [g0, g1] of gaps) { const x0 = Math.max(g0, Math.min(a, b)), x1 = Math.min(g1, Math.max(a, b)); if (x1 - x0 < 0.05) continue; const at = (x) => { const t = (x - a) / (b - a); return s[0].map((v, k) => v + (s[1][k] - v) * t); }; segs.push([at(x0), at(x1)]); add++; } } if (add) src += ' + elementos com patch nos vãos'; } }
   if (!segs.length) { const lks = new Set(); for (const m of meshes) for (const f of m.faces) { const s = cut(f); if (s) { segs.push(s); lks.add(lkName(m.lk)); } } if (segs.length) src = 'elementos com patch: ' + [...lks].slice(0, 6).join(', '); }
   let cov = 0, zl = Infinity, zh = -Infinity; for (const [P, Q] of segs) { cov += Math.hypot(Q[0] - P[0], Q[1] - P[1]); zl = Math.min(zl, P[2], Q[2]); zh = Math.max(zh, P[2], Q[2]); }
   S._vcDiag = { fonte: src || 'nenhum relevo cruza a linha (usa o plano 0)', trechos: segs.length, metrosComRelevo: +cov.toFixed(1), comprimento: +L.toFixed(1), cotas: segs.length ? [+zl.toFixed(1), +zh.toFixed(1)] : null, relevoBaseLigado: isVis('map|' + TERR_KEY), relevoBaseTri: T?.tris?.length || 0, relevoBaseCobreLinha: T?.cov ? vcCovered(S.view.vcut) : null, malhasPatchVisiveis: meshes.length };
@@ -3063,6 +3073,7 @@ function render(fast = false) {
   const host = $('#drawing'); host.setAttribute('viewBox', navVB()); host.innerHTML = svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
   host.style.background = 'transparent';
   $('#hud').textContent = `${S.edit ? 'EDITANDO · ' : '🔒 '}${S.versions[S.av]?.name || ''} · ${presetName()} · az ${Math.round(S.view.az)}°${S.view.proj === 'ortho' ? ` · el ${(+S.view.el).toFixed(1)}°` : ''} · ${Math.round(S.view.zoom * 100)}% · ${nVol} vol${sun ? (sunUp ? ` · sol ${Math.round(sun.az)}°/${Math.round(sun.alt)}°` : ' · sol abaixo do horizonte') : ''}${fast ? ' · prévia' : ''}`;
+  if (!S._pubRect) { const vp = document.getElementById('vcProf'), vr = document.getElementById('vcTerrRow'); if (vp) { const d = S._vcDiag; const on = !!(S.view.vcut?.on && S.view.vcut?.aLL); if (!on || !d) { vp.textContent = ''; if (vr) vr.hidden = true; } else { const part = d.comprimento > 0 && d.metrosComRelevo < d.comprimento * 0.98; vp.textContent = `Perfil do terreno: ${d.metrosComRelevo} de ${d.comprimento} m da linha com relevo (${d.fonte}).${part ? ' O trecho sem relevo fica reto. Se a linha passou do relevo baixado, use o botão abaixo.' : ''}`; if (vr) vr.hidden = !part || S.mode !== 'giraffe'; } } }
   if (S.view.ann?.on) { const ai = document.getElementById('annInfo'); if (ai) ai.textContent = V.plan ? 'As cotas não aparecem em planta: use Elevação ou uma vista axonométrica/isométrica ("Olhar para o corte").' : S._annInfo || ''; annListUI(false); annAutoSetsUI(); }
   if (sun) $('#sunInfo').textContent = sunUp ? `Sol: az ${Math.round(sun.az)}°, alt ${Math.round(sun.alt)}°` : 'Sol abaixo do horizonte';
   drawOverlay();
@@ -3360,10 +3371,10 @@ async function demFrom(sid, sv, tok, dd) {
   const A0 = captureArea(); if (!A0) { dd.err = 'sem área do modelo'; return out; } const P = S.projector; const M = 30;
   const BB = { minx: A0.R.minx, miny: A0.R.miny, maxx: A0.R.maxx, maxy: A0.R.maxy }; // + linhas de corte de todas as vistas
   for (const v of S.versions) { const c = v.view?.vcut; const g = c?.aLL && c?.bLL ? vcutFeatureGeom(c) : null; if (g) for (const p of g.coordinates[0]) { const w = P.forward(p); BB.minx = Math.min(BB.minx, w[0] - 20); BB.maxx = Math.max(BB.maxx, w[0] + 20); BB.miny = Math.min(BB.miny, w[1] - 20); BB.maxy = Math.max(BB.maxy, w[1] + 20); } }
-  if ((BB.maxx - BB.minx) * (BB.maxy - BB.miny) > 4e6) { const cx = (A0.R.minx + A0.R.maxx) / 2, cy = (A0.R.miny + A0.R.maxy) / 2; BB.minx = Math.max(BB.minx, cx - 1000); BB.maxx = Math.min(BB.maxx, cx + 1000); BB.miny = Math.max(BB.miny, cy - 1000); BB.maxy = Math.min(BB.maxy, cy + 1000); }
+  if ((BB.maxx - BB.minx) * (BB.maxy - BB.miny) > 3.6e7) { const cx = (A0.R.minx + A0.R.maxx) / 2, cy = (A0.R.miny + A0.R.maxy) / 2; BB.minx = Math.max(BB.minx, cx - 3000); BB.maxx = Math.min(BB.maxx, cx + 3000); BB.miny = Math.max(BB.miny, cy - 3000); BB.maxy = Math.min(BB.maxy, cy + 3000); dd.limitado = '6 km'; }
   const A = { R: BB }; dd.cov = { minx: BB.minx - M, miny: BB.miny - M, maxx: BB.maxx + M, maxy: BB.maxy + M };
   const sw = P.inverse([A.R.minx - M, A.R.miny - M]), ne = P.inverse([A.R.maxx + M, A.R.maxy + M]);
-  const z = Math.max(0, Math.min(15, maxz)); const n = 2 ** z; dd.zoom = z;
+  let z = Math.max(0, Math.min(15, maxz)); { const cnt = (zz) => { const nn = 2 ** zz; const fx = (lng) => ((lng + 180) / 360) * nn; const fy = (lat) => { const r = (lat * Math.PI) / 180; return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * nn; }; return (Math.floor(fx(ne[0])) - Math.floor(fx(sw[0])) + 1) * (Math.floor(fy(sw[1])) - Math.floor(fy(ne[1])) + 1); }; while (z > 10 && cnt(z) > 36) z--; } const n = 2 ** z; dd.zoom = z;
   const tx = (lng) => ((lng + 180) / 360) * n; const ty = (lat) => { const r = (lat * Math.PI) / 180; return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n; };
   const x0 = Math.floor(tx(sw[0])), x1 = Math.floor(tx(ne[0])), y0 = Math.floor(ty(ne[1])), y1 = Math.floor(ty(sw[1]));
   if ((x1 - x0 + 1) * (y1 - y0 + 1) > 36) { dd.err = 'área grande demais para os tiles de elevação'; return out; }
@@ -4340,6 +4351,7 @@ function wireUI() {
   $('#btnTerrReload').onclick = () => { S.vis['map|' + TERR_KEY] = true; captureLk('map|' + TERR_KEY); };
   { const tcS = () => (S.style.tcut = S.style.tcut || { on: true, color: '#C8B89A', hatch: 'dots', hatchColor: '#7A6247', spacing: 6, depth: 3, line: '#3E2F1E', lineW: 1.4 });
     $('#vcOn').onchange = (e) => { const c = vcS(); if (e.target.checked && !(c.aLL && c.bLL)) { e.target.checked = false; toast('Desenhe a linha de corte no mapa ou use "Linha pela vista atual".'); return; } c.on = e.target.checked; syncUI(); render(); persist(); };
+    $('#btnVcTerr').onclick = async () => { toast('Baixando o relevo para toda a linha…'); await captureTerrain(); buildTerrItems(true); VCP.key = null; render(); toast('Relevo atualizado.'); };
     $('#btnVcDraw').onclick = drawVcut; $('#btnVcPick').onclick = pickVcutLine; annBind();
     const TC_PRESETS = { terra: { color: '#C8B89A', hatch: 'dots', hatchColor: '#7A6247', line: '#3E2F1E', lineW: 1.4 }, cinza: { color: '#D9D9D9', hatch: 'none', line: '#5A5A5A', lineW: 1.2 }, branco: { color: '#FFFFFF', hatch: 'diag', hatchColor: '#8A8A8A', spacing: 5, line: '#1B1B1B', lineW: 1.4 }, preto: { color: '#1B1B1B', hatch: 'none', line: '#1B1B1B', lineW: 1.4 }, concreto: { color: '#BDBDBD', hatch: 'cross', hatchColor: '#7A7A7A', spacing: 6, line: '#3A3A3A', lineW: 1.2 } };
     $('#tcPreset').onchange = (e) => { const p = TC_PRESETS[e.target.value]; if (!p) return; Object.assign(tcS(), p); syncUI(); render(); persist(); }; $('#btnVcView').onclick = vcutFromView; $('#btnVcLook').onclick = vcutLook;
