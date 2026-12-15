@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V81</title>
+<title>KV Axonometria — Beta V82</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -597,6 +597,8 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <p class="hint">As versões marcadas ficam disponíveis no KV Pranchas (Imagens › Vistas da Axonometria) como desenho vetorial, cortado no recorte. Quando uma versão muda (ângulo, estilo, layers ou o modelo), ela é republicada sozinha — enquanto este app estiver aberto.</p>
     <div class="list" id="pubList"></div>
     <label class="check"><input type="checkbox" id="autoPub" checked>Republicar automaticamente quando a vista mudar</label>
+    <label class="check"><input type="checkbox" id="pubBgT" checked>Fundo transparente nas vistas publicadas (todas as versões)</label>
+    <p class="hint">Na tela a vista continua com o fundo do Estilo; no KV Pranchas ela chega sem fundo, por cima da prancha.</p>
     <div class="row"><button class="primary" id="btnPublish">Publicar agora</button></div>
     <p class="hint save-status" id="pubStatus" aria-live="polite"></p>
     <h2>Estilo</h2>
@@ -611,14 +613,17 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V81 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V82 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V81 */
+/* KV Axonometria — Beta V82 */
+/* V82: "Fundo transparente nas vistas publicadas" (Exportar › Publicar, ligado por padrão, vale para todas as versões) —
+   o SVG publicado no KV Pranchas sai sem retângulo de fundo, mesmo que a vista use fundo colorido na tela.
+   V81 (anterior): */
 /* V81: Seção "Luz e sombra" no Estilo — sombreamento das faces (ligar/desligar, intensidade e cor) junto com a sombra projetada.
    V80 (anterior): */
 /* V80: Aba própria "Documentação" (depois de Estilo) com toda a cotagem; mostrar/ocultar nº e nome de cada pavimento
@@ -813,7 +818,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V81';
+const VERSION = 'V82';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -853,7 +858,7 @@ const S = {
 };
 const newView = () => ({ preset: 'iso', az: 225, el: 35.264, proj: 'ortho', k: 1, zoom: 1, panX: 0, panY: 0, _off: 0 });
 const STYLE0 = JSON.parse(JSON.stringify(S.style)); // valores padrão do estilo (para completar estilos antigos)
-const COMMON_STYLE_KEYS = ['baseSrc', 'autoPub']; // ficam iguais em todas as versões (não são da aba Estilo)
+const COMMON_STYLE_KEYS = ['baseSrc', 'autoPub', 'pubBgT']; // ficam iguais em todas as versões (não são da aba Estilo)
 const cloneJ = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
 function syncVerStyle() { const v = S.versions[S.av]; if (!v) return; v.style = S.style; v.lstyle = S.lstyle; v.colorMap = S.colorMap; v.usageMap = S.usageMap; }
 function initVersions() { S.versions = [{ id: 'v' + Date.now() + Math.random().toString(36).slice(2, 6), name: 'Vista 1', view: newView(), vis: {} }]; setActive(0); }
@@ -3047,7 +3052,7 @@ function render(fast = false) {
     const ang = Math.atan2(vx, -vy) * 180 / Math.PI;
     north = `<g id="L_Norte" data-name="Norte" transform="translate(${fmt(cx2)} ${fmt(cy2)}) rotate(${ang.toFixed(2)})">${northSVG(st.northStyle || 'crossN', D / 2, st.northC1 || '#1B1B1B', st.northC2 || '#FFFFFF', st.northLabel !== false)}</g>`;
   }
-  const bgRect = PR ? `<rect id="L_Fundo" x="${fmt(PR.x)}" y="${fmt(PR.y)}" width="${fmt(PR.w)}" height="${fmt(PR.h)}" fill="${st.bgT ? 'none' : st.bg}"/>` : st.bgT ? '' : `<rect id="L_Fundo" x="-10" y="-10" width="${W + 20}" height="${H + 20}" fill="${st.bg}"/>`;
+  const bgRect = PR ? `<rect id="L_Fundo" x="${fmt(PR.x)}" y="${fmt(PR.y)}" width="${fmt(PR.w)}" height="${fmt(PR.h)}" fill="${st.bgT || (S._pubRect && S.style.pubBgT !== false) ? 'none' : st.bg}"/>` : st.bgT ? '' : `<rect id="L_Fundo" x="-10" y="-10" width="${W + 20}" height="${H + 20}" fill="${st.bg}"/>`;
   let annG = ''; if (S.view.ann?.on && !V.plan) { try { ANN_AK = null; const hexL = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '').trim()); if (!m) return null; const v = parseInt(m[1], 16); const ch = [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((u) => { u /= 255; return u <= 0.03928 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4; }); return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]; };
       const bgBase = S.style.bgT ? null : hexL(S.style.bg);
       const bgLum = (x, y) => { if (!idOp) return bgBase; const px = Math.floor(x * q), py = Math.floor(y * q); if (px < 0 || py < 0 || px >= ZW || py >= ZH) return bgBase; const fi = idOp[py * ZW + px]; if (fi < 0) return bgBase; const f = faces[fi]; const fl = f?.op?.fill; const L = hexL(fl) ?? hexL(f?.op?.base) ?? hexL(f?.op?.stroke); if (L == null) return bgBase; const op = f.op.fop ?? 1; return bgBase == null ? L : L * op + bgBase * (1 - op); };
@@ -3824,7 +3829,7 @@ function setPubStatus(t, err) { const el = $('#pubStatus'); if (el) { el.textCon
 function renderPubList() {
   const box = $('#pubList'); if (!box) return;
   box.innerHTML = S.versions.map((v) => `<label class="check" style="padding-right:12px;border-bottom:1px solid var(--md-sys-color-outline-variant)"><input type="checkbox" data-pub="${esc(v.id)}" ${v.pub ? 'checked' : ''}><span style="flex:1">${esc(v.name)}</span><span class="ct">${pubHash[v.id] ? 'publicada' : v.pub ? 'pendente' : ''}</span></label>`).join('');
-  $('#autoPub').checked = S.style.autoPub !== false;
+  $('#autoPub').checked = S.style.autoPub !== false; $('#pubBgT').checked = S.style.pubBgT !== false;
 }
 function schedulePublish() {
   if (S.mode !== 'giraffe' || S.style.autoPub === false || pubBusy || !S.versions.some((v) => v.pub)) return;
@@ -4504,6 +4509,7 @@ function wireUI() {
   // export
   $('#pubList').addEventListener('change', (e) => { const id = e.target.dataset.pub; if (!id) return; const v = S.versions.find((q) => q.id === id); if (v) { v.pub = e.target.checked; S._pubDirtyIndex = true; persist(); schedulePublish(); renderPubList(); } });
   $('#autoPub').onchange = (e) => { S.style.autoPub = e.target.checked; persist(); if (e.target.checked) schedulePublish(); };
+  $('#pubBgT').onchange = (e) => { S.style.pubBgT = e.target.checked; for (const v of S.versions) if (v.style) v.style.pubBgT = e.target.checked; persist(); schedulePublish(); toast(e.target.checked ? 'As vistas serão republicadas sem fundo.' : 'As vistas serão republicadas com o fundo do Estilo.'); };
   $('#btnPublish').onclick = () => publishAll(true, true);
   $('#btnSVG').onclick = exportSVG; $('#btnPNG').onclick = exportPNG; $('#btnAllPNG').onclick = exportAllPNG;
   $('#btnExportStyle').onclick = () => download(`KV_axonometria_config_${stamp()}.json`, new Blob([JSON.stringify(snapshot(), null, 2)], { type: 'application/json' }));
