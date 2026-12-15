@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V78</title>
+<title>KV Axonometria — Beta V79</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -79,7 +79,7 @@ input[type=color]{width:48px;height:48px;padding:6px;border:1px solid var(--md-s
 .annpos tbody th{text-align:left}
 .annpos input{width:20px;height:20px;margin:10px 4px;accent-color:var(--md-sys-color-primary)}
 .anntbl{border:1px solid var(--md-sys-color-outline-variant);margin:6px 0;max-height:420px;overflow:auto}
-.annrow{display:grid;grid-template-columns:30px 34px 40px 52px minmax(0,1fr) minmax(0,1.1fr);align-items:center;gap:4px;min-height:40px;border-bottom:1px solid var(--md-sys-color-outline-variant);padding:0 4px}
+.annrow{display:grid;grid-template-columns:26px 38px 30px 34px 50px minmax(0,1fr) minmax(0,1.1fr);align-items:center;gap:4px;min-height:40px;border-bottom:1px solid var(--md-sys-color-outline-variant);padding:0 4px}
 .annhead{position:sticky;top:0;z-index:1;background:var(--md-sys-color-surface-container-high);font-size:11px;font-weight:700;min-height:44px}
 .annhead .annhc{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px}
 .annhead .annhc input{width:18px;height:18px;margin:0;accent-color:var(--md-sys-color-primary)}
@@ -88,7 +88,10 @@ input[type=color]{width:48px;height:48px;padding:6px;border:1px solid var(--md-s
 .annrow input[type=text]{width:100%;min-width:0;min-height:32px;font-size:12px;padding:0 4px}
 .annrow .z{font-size:11px;color:var(--md-sys-color-on-surface-variant);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .annrow.hid input[data-anntu]{text-decoration:line-through}
-.anndet{margin:6px 0}.anndet>summary{min-height:40px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+.annrow.off{opacity:.55}.annrow.off .z{text-decoration:line-through}
+.anndet{margin:6px 0}
+.annels{max-height:260px;overflow:auto;border:1px solid var(--md-sys-color-outline-variant);padding:0 6px}
+.annel{font-size:12px;min-height:40px}.annel em{color:var(--md-sys-color-on-surface-variant)}.anndet>summary{min-height:40px;display:flex;align-items:center;cursor:pointer;font-weight:600}
 .anndet>summary::before{content:'▸';margin-right:8px}.anndet[open]>summary::before{content:'▾'}
 .annrow .sw{display:inline-block;width:10px;height:10px;border:1px solid var(--md-sys-color-outline);margin-left:4px;vertical-align:middle}
 .annfl{display:flex;align-items:center;gap:8px;min-height:48px;border-bottom:1px solid var(--md-sys-color-outline-variant);padding-right:8px}
@@ -386,6 +389,7 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
       <div class="anntbl" role="table" aria-label="Pavimentos do conjunto">
         <div class="annrow annhead" role="row">
           <span role="columnheader" class="annhc"><input type="checkbox" id="annSelAllCk" aria-label="Selecionar ou desmarcar todos os pavimentos"><span aria-hidden="true">Sel.</span></span>
+          <span role="columnheader" class="annhc"><input type="checkbox" id="annShAllCk" aria-label="Documentar todos os pisos ou só os extremos"><span aria-hidden="true">Mostrar</span></span>
           <span role="columnheader" class="annhc"><input type="checkbox" id="annLvAllCk" aria-label="Cota de nível em todos ou em nenhum pavimento"><span aria-hidden="true">Nível</span></span>
           <span role="columnheader" title="Térreo do conjunto">Térreo</span>
           <span role="columnheader">Cota</span>
@@ -592,14 +596,18 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V78 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V79 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V78 */
+/* KV Axonometria — Beta V79 */
+/* V79: Coluna "Mostrar" na tabela (deixar de documentar um piso: some da cadeia, dos nomes e dos níveis, sem renumerar);
+   lista de elementos do conjunto com caixas (tirar/incluir elementos, inclusive vizinhos e pisos sobrepostos, sem depender
+   da seleção do Giraffe); avisos ao somar/tirar seleção; haste e linha do símbolo de nível com contraste automático.
+   V78 (anterior): */
 /* V78: Tabela de pavimentos — caixas no cabeçalho de "Sel." e "Nível" para marcar/desmarcar todos (com estado parcial).
    V77 (anterior): */
 /* V77: Cotas também nas vistas axonométricas/isométricas — cada lado se apoia numa quina do edifício (automática: a mais
@@ -784,7 +792,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V78';
+const VERSION = 'V79';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1552,7 +1560,7 @@ function annBBOv(A, B, t = 0.3) { return Math.min(A.maxx, B.maxx) - Math.max(A.m
 // conjuntos: do usuário (ids do Giraffe ou layers) ou automáticos (torres = volumes empilhados; embasamento entra em todas as torres que apoia)
 function annSets(a, prisms, xOf) {
   const out = [];
-  for (const s of a.sets || []) { const ids = new Set((s.ids || []).map(String)), lys = new Set(s.layers || []); const mem = prisms.filter((it) => ids.has(String(it.id)) || lys.has(it.layer)); const bm = mem.map((it) => itemBBox(it)); const ar = (b) => (b.maxx - b.minx) * (b.maxy - b.miny); const core = mem.filter((p, i) => !mem.some((q, j) => j !== i && q.z0 >= p.z1 - 0.15 && annBBOv(bm[i], bm[j]) && ar(bm[i]) > 1.5 * ar(bm[j]))); out.push({ id: s.id, name: s.name || 'Conjunto', mirror: false, mem, core: core.length ? core : mem, user: true }); }
+  for (const s of a.sets || []) { const ids = new Set((s.ids || []).map(String)), lys = new Set(s.layers || []); const exc = new Set((s.excl || []).map(String)); const mem = prisms.filter((it) => !exc.has(String(it.id)) && (ids.has(String(it.id)) || lys.has(it.layer))); const bm = mem.map((it) => itemBBox(it)); const ar = (b) => (b.maxx - b.minx) * (b.maxy - b.miny); const core = mem.filter((p, i) => !mem.some((q, j) => j !== i && q.z0 >= p.z1 - 0.15 && annBBOv(bm[i], bm[j]) && ar(bm[i]) > 1.5 * ar(bm[j]))); out.push({ id: s.id, name: s.name || 'Conjunto', mirror: false, mem, core: core.length ? core : mem, user: true }); }
   if ((a.sets || []).length || a.auto === false) return out;
   const P = prisms.filter(annMain); if (!P.length) return out; const bb = P.map((it) => itemBBox(it));
   const podium = P.map((p, i) => { const up = []; P.forEach((q, j) => { if (j !== i && q.z0 >= p.z1 - 0.15 && annBBOv(bb[i], bb[j])) up.push(j); }); for (let x = 0; x < up.length; x++) for (let y = x + 1; y < up.length; y++) if (!annBBOv(bb[up[x]], bb[up[y]])) return true; return false; });
@@ -1571,18 +1579,20 @@ function annSets(a, prisms, xOf) {
 function annFloors(a, set) {
   const lv = []; const add = (z) => { if (!lv.some((q) => Math.abs(q - z) < 0.05)) lv.push(z); };
   for (const it of set.mem) { if (it.slab) { add(it.z0); continue; } add(it.z0); if (it.fstep > 0) for (let k = 1; k < it.lv; k++) add(it.z0 + k * it.fstep); add(it.z1); }
-  lv.sort((p, q) => p - q);
+  lv.sort((p, q) => p - q); const lvAll = lv.slice(); const hidF = a.hideFl || {};
   const useAt = (z0, z1) => { const m = (z0 + z1) / 2; let best = null, ba = -1; for (const it of set.mem) { const hit = it.slab ? Math.abs(it.z0 - z0) < 0.06 : it.z0 <= m && it.z1 >= m; if (!hit) continue; const b = itemBBox(it); const ar = (b.maxx - b.minx) * (b.maxy - b.miny); if (ar > ba) { ba = ar; best = it; } } return best; };
   let zT = 0; let baseIt = null;
   if (a.ref?.mode === 'base' && a.ref.baseId) { baseIt = allItems().find((i) => String(i.id) === String(a.ref.baseId) && (i.kind === 'prism' || i.kind === 'poly' || i.kind === 'mesh')); if (baseIt) zT = baseIt.z0 ?? baseIt.z ?? 0; }
   const own = a.terreo?.[set.id]; if (own != null && isFinite(+own)) zT = +own;
   let t = 0, bd = Infinity; lv.forEach((z, i) => { const d = Math.abs(z - zT); if (d < bd) { bd = d; t = i; } });
+  const tAll = t; const zTk = lvAll[tAll]; const kOf = (z) => lvAll.findIndex((q) => Math.abs(q - z) < 0.01) - tAll;
+  const hidRows = []; { const keep = []; lvAll.forEach((z, i) => { const key = set.id + '|' + z.toFixed(2); if (i === 0 || i === lvAll.length - 1 || i === tAll || !hidF[key]) keep.push(z); else hidRows.push({ hidden: true, z0: z, key, k: i - tAll }); }); lv.length = 0; lv.push(...keep); t = lv.findIndex((q) => Math.abs(q - zTk) < 0.01); if (t < 0) t = 0; }
   const bes = set.mem.map((m) => m.be).filter((v) => v != null).sort((p, q) => p - q); let be = baseIt?.be ?? (bes.length ? bes[bes.length >> 1] : null);
   if (be == null && S._terr?.zRef != null) be = S._terr.zRef - (+S.style.terrDz || 0);
   const val = a.ref?.val != null && a.ref.val !== '' && isFinite(+a.ref.val) ? +a.ref.val : null; const zt = lv[t] ?? zT;
   const abs = (z) => (val != null ? val + (z - zt) : be != null ? be + z : null);
-  const floors = []; for (let i = 0; i < lv.length - 1; i++) { const it = useAt(lv[i], lv[i + 1]); floors.push({ i, k: i - t, z0: lv[i], z1: lv[i + 1], use: it ? it.usage : null, key: set.id + '|' + lv[i].toFixed(2) }); }
-  return { lv, t, zT: zt, abs, absOk: val != null || be != null, floors, baseIt, own: own != null };
+  const floors = []; for (let i = 0; i < lv.length - 1; i++) { const it = useAt(lv[i], lv[i + 1]); floors.push({ i, k: kOf(lv[i]), z0: lv[i], z1: lv[i + 1], use: it ? it.usage : null, key: set.id + '|' + lv[i].toFixed(2) }); }
+  return { lv, t, zT: zt, abs, absOk: val != null || be != null, floors, baseIt, own: own != null, hidRows, first: set.id + '|' + lvAll[0].toFixed(2) };
 }
 const annLvShown = (a, key, i, t, top) => { const o = a.lvOn?.[key]; if (o != null) return !!o; const w = a.lvlWhich || 'top'; return w === 'all' || i === top || ((w === 'tt' || w === 'key') && i === t) || (w === 'key' && i === 0); };
 const annLvStr = (a, fl, z, dec) => { if (a.lvMode === 'rel' || !fl.absOk) { const v = z - fl.zT; return Math.abs(v) < 0.005 ? '±' + annNum(0, dec) : (v > 0 ? '+' : '') + annNum(v, dec); } return annNum(fl.abs(z), dec); };
@@ -1592,7 +1602,7 @@ function annBuild(o) {
   const sets = annSets(a, prisms, (it) => X(it)[0]); const info = []; const cache = [];
   const c = a.color || '#1B1B1B', lw = Math.max(0.1, +a.lw || 0.6), fs = Math.max(4, +a.size || 11), off = Math.max(2, +a.off || 16), gap = Math.max(4, +a.gap || 18), dec = Math.max(0, Math.min(3, +a.dec || 0));
   const FONT = 'font-family="Hind, Arial, sans-serif"'; let svg = '';
-  const ln = (x1, y1, x2, y2, w = lw, extra = '') => `<path${annAK()} d="M${F(x1)} ${F(y1)}L${F(x2)} ${F(y2)}" fill="none" stroke="${c}" stroke-width="${w}"${extra}/>`;
+  const ln = (x1, y1, x2, y2, w = lw, extra = '', col = c) => `<path${annAK()} d="M${F(x1)} ${F(y1)}L${F(x2)} ${F(y2)}" fill="none" stroke="${col}" stroke-width="${w}"${extra}/>`;
   const bgL = o.bgLum || (() => null); const cL = a.colorL || '#FFFFFF';
   const autoCol = (x, y, s, anchor, rot, size) => { if (a.autoC === false) return null; const w = Math.max(size, String(s).length * size * 0.55); let dark = 0, n = 0; for (let k = 0; k < 5; k++) { const t = (k + 0.5) / 5; let px, py; if (rot) { px = x - size * 0.35; py = anchor === 'middle' ? y - w / 2 + w * t : anchor === 'end' ? y + w * t : y - w * t; } else { py = y - size * 0.35; px = anchor === 'middle' ? x - w / 2 + w * t : anchor === 'end' ? x - w * t : x + w * t; } const L = bgL(px, py); if (L == null) continue; n++; if (L < 0.42) dark++; } return n && dark / n >= 0.5 ? cL : null; };
   let TCOL = null;
@@ -1600,8 +1610,8 @@ function annBuild(o) {
   const cr = Math.max(1.2, fs * 0.17), ov = Math.max(3, fs * 0.55); // raio do círculo e quanto as linhas passam do cruzamento
   const tick = (x, y) => `<path${annAK()} d="M${F(x - cr)} ${F(y)}A${F(cr)} ${F(cr)} 0 1 0 ${F(x + cr)} ${F(y)}A${F(cr)} ${F(cr)} 0 1 0 ${F(x - cr)} ${F(y)}Z" fill="none" stroke="${c}" stroke-width="${F(lw)}"/>`;
   const vln = (x, ya, yb) => { const d = ya < yb ? -1 : 1; return ln(x, ya + d * ov, x, yb - d * ov); };
-  const lvSym = (x, y, sg, s) => { const t = fs * 0.8; const yl = y - t; const w = Math.max(fs * 2.2, String(s).length * fs * 0.56) + 6; const L = a.autoC === false ? null : bgL(x - sg * t / 2, y - t / 3); const col = L != null && L < 0.42 ? cL : c;
-    return `<path${annAK()} d="M${F(x)} ${F(y)}L${F(x)} ${F(yl)}L${F(x - sg * t)} ${F(yl)}Z" fill="${col}" stroke="none"/>` + ln(x, y, x, yl - fs * 1.5) + ln(x, yl, x + sg * w, yl) + tx(x + sg * 3, yl - fs * 0.25, s, sg > 0 ? 'start' : 'end'); };
+  const lvSym = (x, y, sg, s) => { const t = fs * 0.8; const yl = y - t; const w = Math.max(fs * 2.2, String(s).length * fs * 0.56) + 6; let col = c; if (a.autoC !== false) { let dk = 0, n = 0; const smp = [[x - sg * t / 2, y - t / 3], [x, yl - fs * 0.8]]; for (let k = 0; k < 5; k++) smp.push([x + sg * w * (k + 0.5) / 5, yl - fs * 0.4]); for (const [px, py] of smp) { const L = bgL(px, py); if (L == null) continue; n++; if (L < 0.42) dk++; } if (n && dk / n >= 0.5) col = cL; }
+    const prevT = TCOL; TCOL = TCOL || (col !== c ? col : null); const out = `<path${annAK()} d="M${F(x)} ${F(y)}L${F(x)} ${F(yl)}L${F(x - sg * t)} ${F(yl)}Z" fill="${col}" stroke="none"/>` + ln(x, y, x, yl - fs * 1.5, lw, '', col) + ln(x, yl, x + sg * w, yl, lw, '', col) + tx(x + sg * 3, yl - fs * 0.25, s, sg > 0 ? 'start' : 'end'); TCOL = prevT; return out; };
   const tri = (x, y) => { const L = a.autoC === false ? null : bgL(x, y - 3); const col = L != null && L < 0.42 ? cL : c; return `<path${annAK()} d="M${F(x - 4)} ${F(y - 6)}L${F(x + 4)} ${F(y - 6)}L${F(x)} ${F(y)}Z" fill="${col}" stroke="none"/>`; };
   const lvW = fs * 0.6 * 7 + 12;
   if (!S._pubRect) { S._annNameHits = []; S._annHits = []; }
@@ -1667,7 +1677,7 @@ function annBuild(o) {
       if (pn !== 'off' && pn === pu) place(pn, jT, f, ya, yb, cU || cN, 'lab');
       else { place(pn, nT, f, ya, yb, cN, 'num'); place(pu, uT, f, ya, yb, cU, 'name'); }
     });
-    rows.push({ i: iTop, top: true, z0: lv[iTop], key: zk(lv[iTop]), lvl: showLv(iTop) });
+    rows.push({ i: iTop, top: true, z0: lv[iTop], key: zk(lv[iTop]), lvl: showLv(iTop) }); for (const h of fl.hidRows) rows.push({ ...h, autoN: annPav(a, h.k), autoU: '' }); rows.sort((p, q) => p.z0 - q.z0);
     const pt = P('title'); if (pt !== 'off') { ANN_AK = [set.id + '|title', 'title']; const ty = Y(lv[iTop]) - fs * 0.9 - (P('lvl') === 'mid' && showLv(iTop) ? fs * 2.6 : 0); const tX = (pt === 'mid' ? cx : pt === 'left' ? mnX : mxX) + DX('title'); const tA = pt === 'mid' ? 'middle' : pt === 'left' ? 'start' : 'end'; g += tx(tX, ty, set.name, tA, false, true, fs * 1.15);
       { const w = set.name.length * fs * 1.15 * 0.58; const x0 = tA === 'end' ? tX - w : tA === 'middle' ? tX - w / 2 : tX; HIT({ t: 'set', set: set.id, el: 'title', nm: `${set.name} · nome do conjunto`, x0, x1: x0 + w, y0: ty - fs * 1.1, y1: ty + fs * 0.2 }); } }
     if (P('chain') !== 'off') HIT({ t: 'set', set: set.id, el: 'chain', nm: `${set.name} · cadeia piso a piso`, x0: XS.chain - fs - 2, x1: XS.chain + 5, y0: Yc(lv[iTop]) - ov, y1: Yc(lv[0]) + ov });
@@ -1854,7 +1864,7 @@ function annSyncUI() {
   $('#annSize').value = a.size; $('#annColor').value = toHex(a.color); $('#annLw').value = a.lw; $('#annOff').value = a.off; $('#annGap').value = a.gap; $('#annDec').value = String(a.dec);
   const lays = [...new Set(S.items.filter((i) => i.kind === 'prism' && annMain(i)).map((i) => i.layer))].sort(); S._annLay = S._annLay || new Set();
   $('#annLayers').innerHTML = lays.map((l, i) => `<label class="check"><input type="checkbox" data-annlay="${esc(l)}"${S._annLay.has(l) ? ' checked' : ''}>${esc(l)}</label>`).join('') || '<p class="hint">Nenhum layer com volumes.</p>';
-  $('#annSets').innerHTML = (a.sets || []).length ? a.sets.map((s, i) => `<div class="annset"><div class="field"><label for="annSN${i}">Nome</label><div class="ctl"><input type="text" id="annSN${i}" data-annsn="${i}" value="${esc(s.name || '')}"></div></div><p class="hint">${(s.ids || []).length} elemento(s)${(s.layers || []).length ? ' + layers: ' + s.layers.map(esc).join(', ') : ''}</p><div class="row"><button data-annsel="${i}" aria-label="Selecionar no Giraffe os elementos de ${esc(s.name || '')}">Selecionar no Giraffe</button></div><div class="row"><button data-annrep="${i}">Substituir pela seleção</button><button data-annadd="${i}">Somar seleção</button><button data-annsub="${i}">Tirar seleção</button></div><div class="row"><button data-annedit="${i}">Editar pavimentos</button><button data-anndel="${i}" aria-label="Remover o conjunto ${esc(s.name || '')}">Remover</button></div></div>`).join('') : `<p class="hint">${a.auto !== false ? 'Sem conjuntos: cada torre é cotada automaticamente (volumes empilhados; o embasamento entra em todas as torres que apoia).' : 'Sem conjuntos e sem cotagem automática: nada é cotado.'}</p>`;
+  $('#annSets').innerHTML = (a.sets || []).length ? a.sets.map((s, i) => `<div class="annset"><div class="field"><label for="annSN${i}">Nome</label><div class="ctl"><input type="text" id="annSN${i}" data-annsn="${i}" value="${esc(s.name || '')}"></div></div><p class="hint">${(s.ids || []).length} elemento(s)${(s.layers || []).length ? ' + layers: ' + s.layers.map(esc).join(', ') : ''}</p><details class="anndet" data-anneld="${i}"${S._annElOpen?.has(i) ? ' open' : ''}><summary>Elementos do conjunto (marque para incluir, desmarque para tirar)</summary><div class="annels">${annElsHTML(s, i)}</div></details><div class="row"><button data-annsel="${i}" aria-label="Selecionar no Giraffe os elementos de ${esc(s.name || '')}">Selecionar no Giraffe</button></div><div class="row"><button data-annrep="${i}">Substituir pela seleção</button><button data-annadd="${i}">Somar seleção</button><button data-annsub="${i}">Tirar seleção</button></div><div class="row"><button data-annedit="${i}">Editar pavimentos</button><button data-anndel="${i}" aria-label="Remover o conjunto ${esc(s.name || '')}">Remover</button></div></div>`).join('') : `<p class="hint">${a.auto !== false ? 'Sem conjuntos: cada torre é cotada automaticamente (volumes empilhados; o embasamento entra em todas as torres que apoia).' : 'Sem conjuntos e sem cotagem automática: nada é cotado.'}</p>`;
   annAutoSetsUI();
   $('#annAutoC').checked = a.autoC !== false; $('#annColorL').value = toHex(a.colorL || '#FFFFFF'); $('#fAnnColorL').hidden = a.autoC === false; $('#annHalo').checked = !!a.halo; $('#annHaloBox').hidden = !a.halo; $('#annHaloC').value = toHex(a.haloC || '#FFFFFF'); $('#annHaloW').value = a.haloW ?? 2;
   const cats = new Map(); for (const i of S.items) if (i.kind === 'prism' && annMain(i)) { const c = annCat(i.usage); if (!cats.has(c.full)) cats.set(c.full, c); }
@@ -1870,13 +1880,16 @@ function annListUI(force) {
   const sig = JSON.stringify([cur, L.map((s) => [s.id, s.name, s.t, s.floors.map((f) => [f.key, f.nT, f.uT, f.lvl, f.ovN, f.ovU])]), [...S._annSel]]); if (!force && sig === annListSig) return;
   if (!force && box.contains(document.activeElement)) return; annListSig = sig;
   $('#annPick').innerHTML = L.map((s) => `<option value="${esc(s.id)}"${s.id === cur ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
-  { const hs = $('#annSelAllCk'), hl = $('#annLvAllCk'); const fs2 = set ? set.floors.filter((f) => !f.top) : []; const ns = fs2.filter((f) => S._annSel.has(f.key)).length; const nl = set ? set.floors.filter((f) => f.lvl).length : 0; const nt = set ? set.floors.length : 0;
-    if (hs) { hs.disabled = !set; hs.checked = !!set && ns === fs2.length && ns > 0; hs.indeterminate = ns > 0 && ns < fs2.length; } if (hl) { hl.disabled = !set; hl.checked = !!set && nl === nt && nt > 0; hl.indeterminate = nl > 0 && nl < nt; } }
+  { const hs = $('#annSelAllCk'), hl = $('#annLvAllCk'); const fs2 = set ? set.floors.filter((f) => !f.top && !f.hidden) : []; const ns = fs2.filter((f) => S._annSel.has(f.key)).length; const nl = set ? set.floors.filter((f) => f.lvl && !f.hidden).length : 0; const nt = set ? set.floors.filter((f) => !f.hidden).length : 0;
+    if (hs) { hs.disabled = !set; hs.checked = !!set && ns === fs2.length && ns > 0; hs.indeterminate = ns > 0 && ns < fs2.length; } if (hl) { hl.disabled = !set; hl.checked = !!set && nl === nt && nt > 0; hl.indeterminate = nl > 0 && nl < nt; }
+    const hm = $('#annShAllCk'); if (hm) { const nh = set ? set.floors.filter((f) => f.hidden).length : 0; hm.disabled = !set; hm.checked = !!set && nh === 0; hm.indeterminate = nh > 0 && nh < (set ? set.floors.length - 3 : 0); } }
   if (!set) { box.innerHTML = '<p class="hint">Mostre uma vista em Elevação com cotas ligadas para listar os pavimentos.</p>'; return; }
   const dec = Math.max(0, Math.min(3, +a.dec || 0));
-  box.innerHTML = set.floors.slice().reverse().map((f) => { const zs = annLvStr(a, set.fl, f.z0, dec); const lab = f.top ? 'Topo' : f.nT || f.autoN;
+  box.innerHTML = set.floors.slice().reverse().map((f) => { const zs = annLvStr(a, set.fl, f.z0, dec); const lab = f.top ? 'Topo' : f.nT || f.autoN; const fixed = f.top || f.key === set.fl.first || (!f.hidden && f.i === set.t);
+    if (f.hidden) return `<div class="annrow off" role="row"><span role="cell"></span><span role="cell"><input type="checkbox" data-annsh="${esc(f.key)}" aria-label="Documentar ${esc(f.autoN)}"></span><span role="cell"></span><span role="cell"></span><span role="cell" class="z">${esc(zs)}</span><span role="cell" class="z">${esc(f.autoN)}</span><span role="cell" class="z">não documentado</span></div>`;
     return `<div class="annrow${f.ovU === '' ? ' hid' : ''}" role="row">
       <span role="cell"><input type="checkbox" data-annck="${esc(f.key)}" aria-label="Selecionar ${esc(lab)}"${S._annSel.has(f.key) ? ' checked' : ''}${f.top ? ' disabled' : ''}></span>
+      <span role="cell"><input type="checkbox" data-annsh="${esc(f.key)}" aria-label="Documentar ${esc(lab)}" checked${fixed ? ' disabled title="Base, térreo e topo são sempre documentados"' : ''}></span>
       <span role="cell"><input type="checkbox" data-annlv="${esc(f.key)}" aria-label="Cota de nível em ${esc(lab)}"${f.lvl ? ' checked' : ''}></span>
       <span role="cell"><input type="radio" name="annTerreo" data-annter="${f.z0.toFixed(2)}" aria-label="Térreo em ${esc(lab)}"${f.i === set.t ? ' checked' : ''}></span>
       <span role="cell" class="z">${esc(zs)}</span>
@@ -1895,14 +1908,27 @@ async function annSelectInGiraffe(ids) {
   try { await call('setSelectedFeatures', [ids], 10000); toast(`${ids.length} elemento(s) selecionado(s) no Giraffe.`); }
   catch (e) { try { await call('setHighlightedFeatures', [ids], 10000); toast('Elementos destacados no Giraffe.'); } catch (e2) { log('setSelectedFeatures: ' + e.message, true); toast('O Giraffe não aceitou a seleção: ' + e.message); } }
 }
-function annSetIds(s) { const ids = new Set((s.ids || []).map(String)); const lys = new Set(s.layers || []); for (const it of S.items) if (it.kind === 'prism' && lys.has(it.layer)) ids.add(String(it.id)); return [...ids]; }
+function annSetIds(s) { const ids = new Set((s.ids || []).map(String)); const lys = new Set(s.layers || []); const exc = new Set((s.excl || []).map(String)); for (const it of S.items) if (it.kind === 'prism' && lys.has(it.layer)) ids.add(String(it.id)); return [...ids].filter((x) => !exc.has(x)); }
+function annElsHTML(s, i) { // elementos do conjunto + vizinhos sobrepostos em planta (para incluir sem a seleção do Giraffe)
+  const P = S.items.filter((it) => it.kind === 'prism' && annMain(it) && it.id != null); const by = new Map(); for (const it of P) { const k = String(it.id); const b = itemBBox(it); const o = by.get(k); if (!o) by.set(k, { id: k, layer: it.layer, use: it.usage, z0: it.z0, z1: it.z1, bb: { ...b } }); else { o.z0 = Math.min(o.z0, it.z0); o.z1 = Math.max(o.z1, it.z1); o.bb.minx = Math.min(o.bb.minx, b.minx); o.bb.maxx = Math.max(o.bb.maxx, b.maxx); o.bb.miny = Math.min(o.bb.miny, b.miny); o.bb.maxy = Math.max(o.bb.maxy, b.maxy); } }
+  const mine = new Set(annSetIds(s)); const ms = [...by.values()].filter((e) => mine.has(e.id)); const U = ms.length ? ms.reduce((u, e) => ({ minx: Math.min(u.minx, e.bb.minx), maxx: Math.max(u.maxx, e.bb.maxx), miny: Math.min(u.miny, e.bb.miny), maxy: Math.max(u.maxy, e.bb.maxy) }), { minx: Infinity, maxx: -Infinity, miny: Infinity, maxy: -Infinity }) : null;
+  const near = U ? [...by.values()].filter((e) => !mine.has(e.id) && annBBOv(U, e.bb, 0.3)) : []; const L = [...ms, ...near].sort((p, q) => q.z1 - p.z1 || p.layer.localeCompare(q.layer));
+  if (!L.length) return '<p class="hint">Nenhum elemento visível.</p>';
+  return L.map((e) => `<label class="check annel"><input type="checkbox" data-annel="${i}" data-annid="${esc(e.id)}"${mine.has(e.id) ? ' checked' : ''}><span>${esc(e.layer)} · ${esc(annCat(e.use)?.full || e.use)} · ${annNum(e.z0, 2)} a ${annNum(e.z1, 2)} m${mine.has(e.id) ? '' : ' <em>(vizinho)</em>'}</span></label>`).join('');
+}
 function annBind3() {
   const a = () => annS();
+  S._annElOpen = S._annElOpen || new Set();
+  $('#annSets').addEventListener('toggle', (e) => { const d = e.target.closest?.('[data-anneld]'); if (!d) return; const i = +d.dataset.anneld; if (d.open) S._annElOpen.add(i); else S._annElOpen.delete(i); }, true);
+  $('#annSets').addEventListener('change', (e) => { const t = e.target; if (t.dataset.annel == null) return; const A = a(); const s = A.sets[+t.dataset.annel]; if (!s) return; const id = String(t.dataset.annid); s.ids = (s.ids || []).map(String); s.excl = (s.excl || []).map(String);
+    if (t.checked) { s.excl = s.excl.filter((x) => x !== id); if (!s.ids.includes(id) && !S.items.some((it) => String(it.id) === id && (s.layers || []).includes(it.layer))) s.ids.push(id); }
+    else { s.ids = s.ids.filter((x) => x !== id); if (S.items.some((it) => String(it.id) === id && (s.layers || []).includes(it.layer)) && !s.excl.includes(id)) s.excl.push(id); }
+    annCommit(true); });
   $('#annSets').addEventListener('click', async (e) => { const b = e.target.closest('button'); if (!b) return; const A = a();
     if (b.dataset.annsel != null) { await annSelectInGiraffe(annSetIds(A.sets[+b.dataset.annsel])); return; }
     if (b.dataset.annedit != null) { A._pick = A.sets[+b.dataset.annedit].id; S._annSel.clear(); annListUI(true); annAdjUI(); document.getElementById('annPick')?.scrollIntoView({ block: 'center' }); document.getElementById('annPick')?.focus(); return; }
     if (b.dataset.annrep != null || b.dataset.annsub != null) { const ids = await annSelIds(); if (!ids.length) { toast('Nada selecionado no Giraffe.'); return; } const s = A.sets[+(b.dataset.annrep ?? b.dataset.annsub)];
-      if (b.dataset.annrep != null) { s.ids = ids; s.layers = []; toast(`Conjunto agora tem ${ids.length} elemento(s).`); } else { const rm = new Set(ids); s.ids = (s.ids || []).filter((x) => !rm.has(String(x))); if ((s.layers || []).length) toast('Elementos que entram pelo layer continuam no conjunto.'); }
+      if (b.dataset.annrep != null) { s.ids = ids; s.layers = []; toast(`Conjunto agora tem ${ids.length} elemento(s).`); } else { const rm = new Set(ids); const before = new Set(annSetIds(s)); s.ids = (s.ids || []).filter((x) => !rm.has(String(x))); if ((s.layers || []).length) s.excl = [...new Set([...(s.excl || []).map(String), ...ids.filter((x) => S.items.some((it) => String(it.id) === x && s.layers.includes(it.layer)))])]; const out = ids.filter((x) => before.has(x)).length; log(`Conjunto ${s.name}: tirar ${ids.join(', ')}`); toast(out ? `${out} elemento(s) tirado(s) do conjunto.` : 'Nenhum dos selecionados fazia parte do conjunto.'); }
       annCommit(true); } });
   $('#annAutoSets').onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; const A = a(); const L = S._annLast || [];
     if (b.dataset.annselauto) { const s = L.find((x) => x.id === b.dataset.annselauto); if (s) await annSelectInGiraffe(s.ids); return; }
@@ -1940,7 +1966,7 @@ function annBind() {
   $('#annSets').onchange = (e) => { const A = a(); const t = e.target; if (t.dataset.annsn != null) { A.sets[+t.dataset.annsn].name = t.value.trim() || 'Conjunto'; annCommit(false); } };
   $('#annSets').onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; const A = a();
     if (b.dataset.anndel != null) { A.sets.splice(+b.dataset.anndel, 1); annCommit(true); }
-    else if (b.dataset.annadd != null) { const ids = await annSelIds(); if (!ids.length) { toast('Nada selecionado no Giraffe.'); return; } const s = A.sets[+b.dataset.annadd]; s.ids = [...new Set([...(s.ids || []), ...ids])]; annCommit(true); } };
+    else if (b.dataset.annadd != null) { const ids = await annSelIds(); if (!ids.length) { toast('Nada selecionado no Giraffe.'); return; } const s = A.sets[+b.dataset.annadd]; const before = new Set(annSetIds(s)); s.ids = [...new Set([...(s.ids || []).map(String), ...ids])]; s.excl = (s.excl || []).map(String).filter((x) => !ids.includes(x)); const known = new Set(S.items.map((it) => String(it.id))); const added = ids.filter((x) => !before.has(x)).length, unk = ids.filter((x) => !known.has(x)).length; log(`Conjunto ${s.name}: seleção ${ids.join(', ')}`); toast(`${added} elemento(s) somado(s)${unk ? `; ${unk} não estão nas layers ligadas do app` : ''}.`); annCommit(true); } };
   $('#annRef').onchange = (e) => { a().ref.mode = e.target.value; annCommit(true); };
   $('#btnAnnBase').onclick = async () => { const ids = await annSelIds(); if (!ids.length) { toast('Selecione no Giraffe o elemento cuja base é o térreo.'); return; } a().ref.baseId = ids[0]; a().ref.mode = 'base'; annCommit(true); };
   $('#annRefVal').onchange = (e) => { const v = e.target.value.trim().replace(',', '.'); a().ref.val = v === '' || !isFinite(+v) ? null : +v; annCommit(true); };
@@ -1955,13 +1981,15 @@ function annBind() {
   $('#annPick').onchange = (e) => { a()._pick = e.target.value; S._annSel.clear(); annListUI(true); annAdjUI(); };
   $('#annFloors').onchange = (e) => { const t = e.target; const A = a(); const set = annCurSet();
     if (t.dataset.annck) { if (t.checked) S._annSel.add(t.dataset.annck); else S._annSel.delete(t.dataset.annck); annListUI(true); return; }
+    if (t.dataset.annsh) { A.hideFl = A.hideFl || {}; if (t.checked) delete A.hideFl[t.dataset.annsh]; else { A.hideFl[t.dataset.annsh] = true; S._annSel.delete(t.dataset.annsh); } annCommit(false); annListUI(true); return; }
     if (t.dataset.annlv) { A.lvOn = A.lvOn || {}; A.lvOn[t.dataset.annlv] = t.checked; annCommit(false); annListUI(true); return; }
     if (t.dataset.annter && set) { A.terreo = A.terreo || {}; A.terreo[set.id] = +t.dataset.annter; annCommit(false); annListUI(true); return; }
     const k = t.dataset.anntn || t.dataset.anntu; if (!k) return; const store = t.dataset.anntn ? (A.txtN = A.txtN || {}) : (A.txtU = A.txtU || {}); if (t.value.trim()) store[k] = t.value; else delete store[k]; annCommit(false); annListUI(true); };
-  $('#annSelAllCk').onchange = (e) => { const s = annCurSet(); if (!s) return; if (e.target.checked) s.floors.forEach((f) => { if (!f.top) S._annSel.add(f.key); }); else S._annSel.clear(); annListUI(true); drawOverlay(); };
-  $('#annLvAllCk').onchange = (e) => { const s = annCurSet(); if (!s) return; const A = a(); A.lvOn = A.lvOn || {}; s.floors.forEach((f) => (A.lvOn[f.key] = e.target.checked)); annCommit(false); annListUI(true); };
+  $('#annSelAllCk').onchange = (e) => { const s = annCurSet(); if (!s) return; if (e.target.checked) s.floors.forEach((f) => { if (!f.top && !f.hidden) S._annSel.add(f.key); }); else S._annSel.clear(); annListUI(true); drawOverlay(); };
+  $('#annShAllCk').onchange = (e) => { const s = annCurSet(); if (!s) return; const A = a(); A.hideFl = A.hideFl || {}; s.floors.forEach((f) => { if (e.target.checked) delete A.hideFl[f.key]; else if (!f.top && f.key !== s.fl.first && !(f.i === s.t && !f.hidden)) A.hideFl[f.key] = true; }); if (!e.target.checked) S._annSel.clear(); annCommit(false); annListUI(true); };
+  $('#annLvAllCk').onchange = (e) => { const s = annCurSet(); if (!s) return; const A = a(); A.lvOn = A.lvOn || {}; s.floors.forEach((f) => { if (!f.hidden) A.lvOn[f.key] = e.target.checked; }); annCommit(false); annListUI(true); };
   $('#btnAnnTerAuto').onclick = () => { const set = annCurSet(); if (!set) return; const A = a(); if (A.terreo) delete A.terreo[set.id]; annCommit(false); annListUI(true); };
-  $('#btnAnnSelAll').onclick = () => { const s = annCurSet(); if (!s) return; s.floors.forEach((f) => { if (!f.top) S._annSel.add(f.key); }); annListUI(true); };
+  $('#btnAnnSelAll').onclick = () => { const s = annCurSet(); if (!s) return; s.floors.forEach((f) => { if (!f.top && !f.hidden) S._annSel.add(f.key); }); annListUI(true); };
   $('#btnAnnSelNone').onclick = () => { S._annSel.clear(); annListUI(true); drawOverlay(); };
   $('#btnAnnSelUse').onclick = () => { const s = annCurSet(); if (!s) return; const us = new Set(s.floors.filter((f) => S._annSel.has(f.key)).map((f) => annCat(f.use)?.full)); if (!us.size) { toast('Marque um pavimento do uso desejado primeiro.'); return; } s.floors.forEach((f) => { if (!f.top && us.has(annCat(f.use)?.full)) S._annSel.add(f.key); }); annListUI(true); };
   const bulk = (fn) => { if (!S._annSel.size) { toast('Marque um ou mais pavimentos na coluna Sel.'); return; } const A = a(); for (const k of S._annSel) fn(A, k); annCommit(false); annListUI(true); };
