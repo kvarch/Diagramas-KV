@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V89</title>
+<title>KV Axonometria — Beta V92</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -610,6 +610,9 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <h2>Estilo</h2>
     <div class="row"><button id="btnExportStyle">Exportar configuração</button><button id="btnImportStyle">Importar</button><input type="file" id="fileStyle" accept="application/json" hidden></div>
     <div class="grp" role="heading" aria-level="2">Suporte</div>
+    <h2>Recuperar vistas</h2>
+    <p class="hint">Cópias de segurança deste navegador (as últimas 10): feitas antes de o app trocar as vistas pelas do projeto e a cada 30 minutos de uso. Abra uma cópia e marque as vistas que quer trazer de volta.</p>
+    <div id="bkList"></div>
     <h2>Diagnóstico</h2>
     <div class="log" id="log" role="log" aria-live="polite"></div>
     <div class="row"><button id="btnCopyDiag">Copiar diagnóstico</button><button id="btnVecRetry">Testar leitura por área</button></div>
@@ -619,14 +622,24 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V89 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V92 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V89 */
+/* KV Axonometria — Beta V92 */
+/* V92: Desfazer não volta para antes de vistas recebidas do projeto (o histórico recomeça a cada recebimento/junção);
+   desfazer que remove vistas avisa e guarda cópia de segurança antes.
+   V91 (anterior): */
+/* V91: Proteção das vistas — se o Giraffe entregar dados do projeto mais antigos que os já vistos neste navegador, vale a
+   cópia local mais recente (antes era descartada); cópias de segurança locais automáticas (antes de restaurar/juntar e a cada
+   30 min) e "Recuperar vistas" em Exportar › Suporte para trazer de volta vistas perdidas.
+   V90 (anterior): */
+/* V90: Pontos personalizados — encaixe também em arestas (contornos, linhas de piso e quinas verticais), nos vértices criados
+   pelo recorte de volumes sobrepostos e nas malhas 3D; terceiro clique da cota entre 2 pontos funciona na isométrica.
+   V89 (anterior): */
 /* V89: Nº e nome dos pavimentos em colunas alinhadas (nº pela direita ou esquerda, nome pela esquerda ou direita),
    também quando ficam juntos; controle na aba Documentação, junto da tabela de pavimentos.
    V88 (anterior): */
@@ -845,7 +858,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V89';
+const VERSION = 'V92';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1827,11 +1840,14 @@ function annMarksSVG(a, V, sc, ox, oy, ln, tx, tick, c, lw, fs, dec, lvSym, refF
   }
   ANN_AK = null; return g;
 }
-function annCollectSnap(V, sc, ox, oy, prisms, tcProfile) { // candidatos a encaixe (coordenadas da tela + ponto 3D)
-  const pts = []; const segs = []; const sp = (x, y, z, k) => { const q = V.P(x, y, z); pts.push({ x: q[0] * sc + ox, y: q[1] * sc + oy, p: [x, y, z], k }); };
-  for (const it of prisms) { if (pts.length > 40000) break; const zs = [it.z0, it.z1]; if (it.fstep > 0 && it.lv < 120) for (let k = 1; k < it.lv; k++) zs.push(it.z0 + k * it.fstep);
-    for (const r of it.poly) for (const p of r) for (const z of zs) sp(p[0], p[1], z, 'vol'); }
-  for (const [P, Q] of tcProfile || []) { const a = V.P(P[0], P[1], P[2]), b = V.P(Q[0], Q[1], Q[2]); segs.push({ a: [a[0] * sc + ox, a[1] * sc + oy], b: [b[0] * sc + ox, b[1] * sc + oy], P, Q }); sp(P[0], P[1], P[2], 'terr'); }
+function annCollectSnap(V, sc, ox, oy, prisms, tcProfile, others) { // candidatos a encaixe (coordenadas da tela + ponto 3D)
+  const pts = []; const segs = []; const S2 = (x, y, z) => { const q = V.P(x, y, z); return [q[0] * sc + ox, q[1] * sc + oy]; };
+  const sp = (x, y, z, k) => { const q = S2(x, y, z); pts.push({ x: q[0], y: q[1], p: [x, y, z], k }); };
+  const sg = (P, Q, k) => { if (segs.length > 60000) return; const a = S2(P[0], P[1], P[2]), b = S2(Q[0], Q[1], Q[2]); if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 2) return; segs.push({ a, b, P, Q, k }); };
+  for (const it of prisms) { if (pts.length > 60000) break; const zs = [it.z0, it.z1]; const fb = it.fb ?? it.z0; if (it.fstep > 0 && it.lv < 150) for (let k = 1; k <= it.lv; k++) { const z = fb + k * it.fstep; if (z > it.z0 + 1e-3 && z < it.z1 - 1e-3) zs.push(z); }
+    for (const r of it.poly) for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; for (const z of zs) { sp(p[0], p[1], z, 'vol'); sg([p[0], p[1], z], [q[0], q[1], z], 'vol'); } sg([p[0], p[1], it.z0], [p[0], p[1], it.z1], 'vol'); } }
+  for (const it of others || []) { if (it.kind !== 'mesh' || it.lk?.startsWith('map|') || !it.faces) continue; for (const f of it.faces) { if (pts.length > 80000) break; for (let i = 0; i < f.length; i++) { const p = f[i], q = f[(i + 1) % f.length]; sp(p[0], p[1], p[2], 'vol'); sg(p, q, 'vol'); } } }
+  for (const [P, Q] of tcProfile || []) { sg(P, Q, 'terr'); sp(P[0], P[1], P[2], 'terr'); }
   S._annSnap = { pts, segs, sc, ox, oy, rx: V.rx, ry: V.ry, elev: V.elev };
 }
 function annSnapAt(p) {
@@ -1839,7 +1855,7 @@ function annSnapAt(p) {
   for (const c of Sn.pts) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bd) { bd = d; best = { x: c.x, y: c.y, p: c.p, k: c.k, snap: true }; } }
   if (best) return best;
   for (const s of Sn.segs) { const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1]; const L2 = dx * dx + dy * dy; if (!L2) continue; const t = Math.max(0, Math.min(1, ((p.x - s.a[0]) * dx + (p.y - s.a[1]) * dy) / L2)); const x = s.a[0] + dx * t, y = s.a[1] + dy * t; const d = Math.hypot(x - p.x, y - p.y);
-    if (d < bd) { bd = d; best = { x, y, p: s.P.map((v, i) => v + (s.Q[i] - v) * t), k: 'terr', snap: true }; } }
+    if (d < bd) { bd = d; best = { x, y, p: s.P.map((v, i) => v + (s.Q[i] - v) * t), k: s.k || 'terr', snap: true, edge: true }; } }
   if (best) return best;
   if (!Sn.elev) return null; // em axonometria o ponto livre não tem profundidade: só com encaixe
   const X = (p.x - Sn.ox) / Sn.sc, z = -(p.y - Sn.oy) / Sn.sc; return { x: p.x, y: p.y, p: [X * Sn.rx, X * Sn.ry, z], k: 'free', snap: false };
@@ -1876,7 +1892,8 @@ function annPlaceClick(p) {
   const P = S.annPlace; const a = annS(); const id = 'm' + Date.now().toString(36);
   if (P.t === 'edit') { annEditDown(p); return; }
   if (P.t === 'pick') { const h = S._annNameHits.find((r) => p.x >= r.x0 - 2 && p.x <= r.x1 + 2 && p.y >= r.y0 - 2 && p.y <= r.y1 + 2); if (!h) return; if (S._annSel.has(h.key)) S._annSel.delete(h.key); else S._annSel.add(h.key); if (a._pick !== h.set) { a._pick = h.set; } annListUI(true); drawOverlay(); return; }
-  if (P.t === 'corner') { const s = annSnapAt(p); if (!s?.snap || s.k !== 'vol') { toast('Clique numa quina do edifício (círculo azul).'); return; } const set = annCurSet(); if (!set) return; a.adj = a.adj || {}; const j = (a.adj[set.id] = a.adj[set.id] || {}); j.corner = j.corner || {}; j.corner[P.side] = [+s.p[0].toFixed(3), +s.p[1].toFixed(3)]; annPlaceStop(); annCommit(true); toast(`Quina ${P.side === 'left' ? 'esquerda' : 'direita'} de ${set.name} definida.`); return; }
+  if (P.t === 'corner') { const s = annSnapAt(p); if (!s?.snap || s.k !== 'vol' || s.edge) { toast('Clique numa quina do edifício (círculo azul).'); return; } const set = annCurSet(); if (!set) return; a.adj = a.adj || {}; const j = (a.adj[set.id] = a.adj[set.id] || {}); j.corner = j.corner || {}; j.corner[P.side] = [+s.p[0].toFixed(3), +s.p[1].toFixed(3)]; annPlaceStop(); annCommit(true); toast(`Quina ${P.side === 'left' ? 'esquerda' : 'direita'} de ${set.name} definida.`); return; }
+  if (P.pts.length === 2) { const Sn = S._annSnap; const dir = P.t === 'dh' ? 'h' : 'v'; const pos = dir === 'h' ? +(-(p.y - Sn.oy) / Sn.sc).toFixed(3) : +((p.x - Sn.ox) / Sn.sc).toFixed(3); a.marks.push({ id, t: 'dim', dir, a: P.pts[0].p.map((v) => +v.toFixed(3)), b: P.pts[1].p.map((v) => +v.toFixed(3)), pos, txt: '' }); annPlaceStop(); annCommit(true); toast('Cota criada.'); return; }
   const s = annSnapAt(p); if (!s) { if (S._annSnap && !S._annSnap.elev) toast('Em axonometria, clique numa quina ou topo (círculo azul).'); return; }
   if (P.t === 'lv') { a.marks.push({ id, t: 'lv', p: s.p.map((v) => +v.toFixed(3)), k: s.k, side: 'r', txt: '' }); annPlaceStop(); annCommit(true); toast('Cota de nível criada.'); return; }
   if (P.pts.length < 2) { P.pts.push(s); annPlaceMsg(); drawOverlay(); return; }
@@ -3139,7 +3156,7 @@ function render(fast = false) {
   let annG = ''; if (S.view.ann?.on && !V.plan) { try { ANN_AK = null; const hexL = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '').trim()); if (!m) return null; const v = parseInt(m[1], 16); const ch = [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((u) => { u /= 255; return u <= 0.03928 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4; }); return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]; };
       const bgBase = S.style.bgT ? null : hexL(S.style.bg);
       const bgLum = (x, y) => { if (!idOp) return bgBase; const px = Math.floor(x * q), py = Math.floor(y * q); if (px < 0 || py < 0 || px >= ZW || py >= ZH) return bgBase; const fi = idOp[py * ZW + px]; if (fi < 0) return bgBase; const f = faces[fi]; const fl = f?.op?.fill; const L = hexL(fl) ?? hexL(f?.op?.base) ?? hexL(f?.op?.stroke); if (L == null) return bgBase; const op = f.op.fop ?? 1; return bgBase == null ? L : L * op + bgBase * (1 - op); };
-      annG = annBuild({ V, sc, ox, oy, prisms: prismsOrig, safeId, bgLum }); if (!S._pubRect) annCollectSnap(V, sc, ox, oy, prismsOrig, typeof tcProfile !== 'undefined' ? tcProfile : null); } catch (e) { log('Cotas: ' + e.message, true); } } else if (!S._pubRect) { S._annLast = []; S._annInfo = ''; }
+      annG = annBuild({ V, sc, ox, oy, prisms: prismsOrig, safeId, bgLum }); if (!S._pubRect) annCollectSnap(V, sc, ox, oy, prismsAll, typeof tcProfile !== 'undefined' ? tcProfile : null, items); } catch (e) { log('Cotas: ' + e.message, true); } } else if (!S._pubRect) { S._annLast = []; S._annInfo = ''; }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${defs.join('')}</defs>${bgRect}${out}${annG}${north}</svg>`;
   S.lastSVG = svg; if (!fast && !S._pubRect && typeof schedulePublish === 'function') schedulePublish();
   if (S._pubRect) return; // publicação: desenha fora da tela, sem trocar a vista mostrada
@@ -4233,7 +4250,7 @@ function applyFull(o, keepId) { // histórico / importação (formato completo)
   if (!o || !o.common) return; applyShared({ common: o.common, versions: o.versions }, keepId || o.versions?.[o.av || 0]?.id);
   if (o.common.autoSync != null) S.autoSync = o.common.autoSync;
 }
-function saveLocal() { try { localStorage.setItem(storeKey(), JSON.stringify({ fmt: 13, shared: sharedData(), av: S.versions[S.av]?.id, autoSync: S.autoSync, base: SY.base, baseRev: SY.baseRev, meta: SY.meta, savedAt: Date.now() })); } catch (e) { /* */ } }
+function saveLocal() { if (!S._bkLast || Date.now() - S._bkLast > 30 * 60 * 1000) { S._bkLast = Date.now(); bkAdd(sharedData(), 'automática'); } try { localStorage.setItem(storeKey(), JSON.stringify({ fmt: 13, shared: sharedData(), av: S.versions[S.av]?.id, autoSync: S.autoSync, base: SY.base, baseRev: SY.baseRev, meta: SY.meta, savedAt: Date.now() })); } catch (e) { /* */ } }
 function persist() {
   lastLocalEdit = Date.now(); clearTimeout(persistT);
   persistT = setTimeout(() => { histPush(); saveLocal(); if (S.mode === 'giraffe') { setSaveStatus('pending'); saveToProject(); } }, 400);
@@ -4247,12 +4264,13 @@ async function syncPush(manual) {
   try {
     const me = await userName(); const keep = S.versions[S.av]?.id;
     const remote = await getRemote();
-    if (remote && remote.rev !== SY.baseRev) { // alguém gravou desde a última leitura: junta antes
+    if (remote && remote.rev !== SY.baseRev && (remote.savedAt || 0) < (SY.meta?.savedAt || 0) - 1000) log(`Envio: o Giraffe mostra vistas de ${hm(remote.savedAt || 0)}, mais antigas que as já recebidas (${hm(SY.meta.savedAt)}) — não juntei com elas`, true);
+    else if (remote && remote.rev !== SY.baseRev) { // alguém gravou desde a última leitura: junta antes
       const conflicts = []; const base = remote.parentRev === SY.baseRev || !SY.prevBase ? SY.base : SY.prevBase;
-      const merged = mergeShared(base, sharedData(), remote, conflicts); applyShared(merged, keep);
+      bkAdd(sharedData(), 'antes de juntar com o projeto'); const merged = mergeShared(base, sharedData(), remote, conflicts); applyShared(merged, keep);
       SY.base = { common: remote.common, versions: remote.versions }; SY.baseRev = remote.rev; SY.meta = { savedAt: remote.savedAt, savedBy: remote.savedBy };
       if (conflicts.length) toast(`A mesma vista foi alterada por outra pessoa: guardei a sua como “${conflicts[0]} (cópia de ${SY.user || 'usuário'})”.`);
-      refreshAll();
+      refreshAll(); histReset();
     }
     stampVersions(me);
     const local = sharedData();
@@ -4278,23 +4296,58 @@ async function syncPull(manual) {
   const keep = S.versions[S.av]?.id; const conflicts = [];
   const clobbered = SY.lastWrittenRev && SY.baseRev === SY.lastWrittenRev && remote.parentRev !== SY.baseRev; // gravaram por cima da nossa última gravação
   const base = clobbered ? SY.prevBase : SY.base;
-  const local = sharedData(); const merged = SY.base || clobbered ? mergeShared(base, local, remote, conflicts) : { common: remote.common, versions: remote.versions };
+  const local = sharedData(); bkAdd(local, 'antes de receber do projeto'); const merged = SY.base || clobbered ? mergeShared(base, local, remote, conflicts) : { common: remote.common, versions: remote.versions };
   applyShared(merged, keep);
   SY.base = { common: clone(remote.common), versions: clone(remote.versions) }; SY.baseRev = remote.rev; SY.meta = { savedAt: remote.savedAt, savedBy: remote.savedBy };
-  saveLocal(); refreshAll(); setSaveStatus('remote');
+  saveLocal(); refreshAll(); histReset(); setSaveStatus('remote');
   if (conflicts.length) toast(`A mesma vista foi alterada por outra pessoa: guardei a sua como “${conflicts[0]} (cópia de ${SY.user || 'usuário'})”.`);
   else if (!manual) toast(`Vistas atualizadas${remote.savedBy ? ' por ' + remote.savedBy : ''}.`);
   if (stableStr(sharedData()) !== stableStr(SY.base)) saveToProject(); // ainda há alterações nossas a enviar
+}
+
+/* ---- V91: cópias de segurança locais e recuperação de vistas ---- */
+const BK_MAX = 10; const bkKey = () => storeKey() + ':bk';
+function bkList() { try { return JSON.parse(localStorage.getItem(bkKey()) || '[]'); } catch (e) { return []; } }
+async function bkAdd(shared, why) {
+  try { if (!shared || !Array.isArray(shared.versions) || !shared.versions.length) return; const str = JSON.stringify(shared); const h = String(str.length) + ':' + str.slice(-64);
+    let L = bkList(); if (L.some((b) => b.h === h)) return; const z = await gzB64(str);
+    L.unshift({ t: Date.now(), why, h, n: shared.versions.length, names: shared.versions.map((v) => v.name).slice(0, 40), z });
+    while (L.length > BK_MAX) L.pop();
+    for (;;) { try { localStorage.setItem(bkKey(), JSON.stringify(L)); break; } catch (e) { if (L.length <= 1) break; L.pop(); } }
+    S._bkLast = Date.now(); bkUI();
+  } catch (e) { log('Cópia de segurança: ' + e.message, true); }
+}
+async function bkGet(i) { const b = bkList()[i]; if (!b) return null; return JSON.parse(await gunzB64(b.z)); }
+function bkUI() {
+  const el = document.getElementById('bkList'); if (!el) return; const L = bkList();
+  el.innerHTML = !L.length ? '<p class="hint">Nenhuma cópia de segurança neste navegador ainda.</p>' : L.map((b, i) => `<details class="anndet" data-bk="${i}"><summary>${new Date(b.t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${b.n} vista(s) · ${esc(b.why)}</summary><div class="bkviews" data-bkv="${i}"><p class="hint">${b.names.map(esc).join(', ')}</p><div class="row"><button data-bkload="${i}">Escolher vistas para recuperar</button></div></div></details>`).join('');
+}
+async function bkLoadViews(i) {
+  const d = await bkGet(i); const box = document.querySelector(`[data-bkv="${i}"]`); if (!d || !box) return; const cur = new Map(S.versions.map((v) => [v.id, v]));
+  box.innerHTML = d.versions.map((v, k) => { const c = cur.get(v.id); const st = !c ? 'não existe mais' : stableStr(c) === stableStr(v) ? 'igual à atual' : 'diferente da atual'; return `<label class="check"><input type="checkbox" data-bkck="${k}"${!c ? ' checked' : ''}>${esc(v.name)} <em>(${st})</em></label>`; }).join('') + `<div class="row"><button data-bkdo="${i}">Recuperar as marcadas</button></div><p class="hint">As vistas recuperadas entram como novas vistas (nada é apagado). Vistas que ainda existem entram como cópia "(recuperada)".</p>`;
+  box._data = d;
+}
+function bkRecover(i) {
+  const box = document.querySelector(`[data-bkv="${i}"]`); const d = box?._data; if (!d) return; const ks = [...box.querySelectorAll('[data-bkck]:checked')].map((c) => +c.dataset.bkck); if (!ks.length) { toast('Marque as vistas que quer recuperar.'); return; }
+  bkAdd(sharedData(), 'antes de recuperar vistas');
+  const ids = new Set(S.versions.map((v) => v.id)); let n = 0;
+  for (const k of ks) { const v = clone(d.versions[k]); if (ids.has(v.id)) { v.id = 'v' + Date.now().toString(36) + SESSION + n; v.name = v.name + ' (recuperada)'; } S.versions.push({ ...v, view: { ...newView(), ...v.view }, vis: v.vis || {} }); n++; }
+  renderVersions(); syncUI(); render(); persist(); toast(`${n} vista(s) recuperada(s).`);
 }
 async function restore() {
   let local = null; try { local = JSON.parse(localStorage.getItem(storeKey()) || 'null'); } catch (e) { /* */ }
   if (local && !local.fmt && local.common) local = { fmt: 12, shared: { common: local.common, versions: local.versions }, av: local.versions?.[local.av || 0]?.id, autoSync: local.common.autoSync, base: null };
   if (local?.autoSync != null) S.autoSync = local.autoSync;
   const remote = S.mode === 'giraffe' ? await getRemote() : null;
-  if (remote) {
+  if (remote && local?.shared && local.meta?.savedAt && (remote.savedAt || 0) < local.meta.savedAt - 1000) { // o Giraffe entregou dados mais antigos que os já vistos aqui
+    bkAdd({ common: remote.common, versions: remote.versions }, 'versão antiga entregue pelo Giraffe');
+    applyShared(local.shared, local.av); SY.base = local.base ? clone(local.base) : null; SY.baseRev = local.baseRev || null; SY.meta = local.meta;
+    log(`O Giraffe entregou vistas salvas às ${hm(remote.savedAt || 0)}, mais antigas que as deste navegador (${hm(local.meta.savedAt)}): mantidas as mais recentes`, true);
+    toast('O Giraffe mostrou uma versão antiga das vistas; mantive a mais recente deste navegador. Se estranhar, recarregue a página do Giraffe (F5).'); setSaveStatus('ok');
+  } else if (remote) {
     // alterações locais só contam se foram feitas depois da última gravação do projeto (cópia antiga de outro dia não sobrescreve)
     const pending = local?.shared && local.base && stableStr(local.shared) !== stableStr(local.base) && (local.savedAt || 0) > (remote.savedAt || 0);
-    if (local?.shared && !pending && stableStr(local.shared) !== stableStr(local.base || {})) log('Cópia local antiga descartada: vale o que está salvo no projeto');
+    if (local?.shared && !pending && stableStr(local.shared) !== stableStr({ common: remote.common, versions: remote.versions })) { bkAdd(local.shared, 'cópia local substituída ao abrir'); if (stableStr(local.shared) !== stableStr(local.base || {})) log('Cópia local antiga descartada (guardada em Recuperar vistas): vale o que está salvo no projeto'); }
     const conflicts = [];
     const d = pending && local.base ? mergeShared(local.base, local.shared, remote, conflicts) : pending && !remote.rev ? local.shared : { common: remote.common, versions: remote.versions };
     applyShared(d, local?.av);
@@ -4606,6 +4659,8 @@ function wireUI() {
   $('#btnImportStyle').onclick = () => $('#fileStyle').click();
   $('#fileStyle').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { loadSnapshot(JSON.parse(await f.text())); renderVersions(); syncUI(); buildLayerUI(); buildStyleUI(); render(); persist(); toast('Configuração importada.'); } catch (err) { toast('Arquivo inválido.'); } e.target.value = ''; };
   $('#btnProbeGltf').onclick = probeGltf;
+  $('#bkList').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.bkload != null) bkLoadViews(+b.dataset.bkload); else if (b.dataset.bkdo != null) bkRecover(+b.dataset.bkdo); };
+  bkUI();
   $('#btnCopyDiag').onclick = async () => {
     const d = { app: 'KV Axonometria', version: VERSION, mode: S.mode, inFrame: window.parent !== window, msgs: MSG, stateKeys: S.gs ? Object.keys(S.gs.attr || {}) : null, items: S.items.length, map: Object.fromEntries(Object.entries(S.mapItems).map(([k, v]) => [k, v.length])), ctx: S.ctxItems.length, raster: S.raster ? { W: S.raster.W, H: S.raster.H, bounds: S.raster.bounds } : null, versions: S.versions.map((v) => v.name), view: S.view, vis: S.vis, area: S.area, corteVertical: { plano: (() => { const VC = vcutPlane(); return VC ? { comprimento: +VC.len.toFixed(1), normal: [+VC.nx.toFixed(3), +VC.ny.toFixed(3)], cruzaArea: vcCheck(S.view.vcut || {})?.crosses ?? null } : null; })(), perfil: S._vcDiag || null, estiloTerreno: S.style.tcut || null, estiloCorte: S.style.cut || null, soloCortado: S.style.soil || null }, terrain: { diag: S._terrDiag || null, zRef: S._terr?.zRef ?? null, dz: S.style.terrDz || 0, baseElevation: (() => { const fs = S.gs?.get('rawSections')?.features || []; let n = 0, nz = 0, a = Infinity, b = -Infinity; for (const f of fs) { const v = f.properties?._baseElevation; if (v == null) continue; n++; if (+v) nz++; a = Math.min(a, +v); b = Math.max(b, +v); } return { n, naoZero: nz, min: isFinite(a) ? a : null, max: isFinite(b) ? b : null }; })() }, lineColors: (() => { const o = {}; for (const it of allItems()) { if (it.kind !== 'line' || it.alt || !it.lk.startsWith('draw|')) continue; const a = (o[lkName(it.lk)] = o[lkName(it.lk)] || { n: 0, semCor: 0, cores: {}, exemplos: [] }); a.n++; if (it.colorReal === false) a.semCor++; else a.cores[it.color] = (a.cores[it.color] || 0) + 1; if (a.exemplos.length < 3 && it.cprops) a.exemplos.push({ id: it.id, props: it.cprops }); } return o; })(), shadow: { on: S.style.sh.on, bldg: S.style.sh.bldg, noCast: S.style.sh.noCast, pcLoaded: !!PC(), sun: (() => { try { return sunPos(); } catch (e) { return String(e); } })(), running: !!SHJ.key, queue: SHJ.jobs.length, cached: SHC.size, starts: SHJ.starts, progress: SHJ.prog, last: SHJ.last, drawnFaces: SHJ.drawn, status: SHJ.why, kinds: allItems().reduce((m, i) => ((m[i.kind] = (m[i.kind] || 0) + 1), m), {}) }, log: S.log.slice(-120) };
     try { await navigator.clipboard.writeText(JSON.stringify(d, null, 2)); toast('Diagnóstico copiado.'); } catch (err) { download('KV_axonometria_diagnostico.json', new Blob([JSON.stringify(d, null, 2)])); }
@@ -4623,8 +4678,10 @@ function histPush() {
 function histGo(d) {
   clearTimeout(persistT); histPush();
   const j = HIST.i + d; if (j < 0 || j >= HIST.stack.length) return;
+  const tgt = JSON.parse(HIST.stack[j]); const keepIds = new Set((tgt.versions || []).map((v) => v.id)); const gone = S.versions.filter((v) => !keepIds.has(v.id)).map((v) => v.name);
+  if (gone.length) { bkAdd(sharedData(), d < 0 ? 'antes de desfazer' : 'antes de refazer'); toast(`${d < 0 ? 'Desfazer' : 'Refazer'} removeu: ${gone.join(', ')}. Para trazer de volta: Refazer, ou Exportar › Suporte › Recuperar vistas.`); }
   HIST.i = j; HIST.lock = true;
-  applyFull(JSON.parse(HIST.stack[j]));
+  applyFull(tgt);
   renderVersions(); syncUI(); buildLayerUI(); buildStyleUI(); render();
   HIST.lock = false; updHist(); lastLocalEdit = Date.now();
   saveLocal(); saveToProject();
