@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V93</title>
+<title>KV Axonometria — Beta V95</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -42,7 +42,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 
 /* Tabs */
 .tabs{display:flex;border-top:1px solid var(--md-sys-color-outline-variant);border-bottom:1px solid var(--md-sys-color-outline-variant);background:var(--md-sys-color-surface-container-lowest)}
-.tabs button{flex:1 1 auto;min-width:0;border:0;border-bottom:3px solid transparent;padding:0 6px;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs button{flex:1 1 auto;min-width:0;border:0;border-bottom:3px solid transparent;padding:0 5px;letter-spacing:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tabs button[aria-selected="true"]{border-bottom-color:var(--md-sys-color-primary);color:var(--md-sys-color-primary)}
 .panel{padding:16px 12px 24px}
 .panel[hidden]{display:none}
@@ -85,6 +85,7 @@ input[type=color]{width:48px;height:48px;padding:6px;border:1px solid var(--md-s
 .annhead .annhc input{width:18px;height:18px;margin:0;accent-color:var(--md-sys-color-primary)}
 .annhead select{width:100%;font-size:11px;min-height:36px;padding:0 2px}
 .annrow input[type=checkbox],.annrow input[type=radio]{width:18px;height:18px;margin:0 auto;display:block;accent-color:var(--md-sys-color-primary)}
+textarea{min-height:48px;padding:8px 12px;background:var(--md-sys-color-surface-container-low);color:var(--md-sys-color-on-surface);border:1px solid var(--md-sys-color-outline);border-radius:0;width:100%;min-width:0;font:inherit;resize:vertical}
 .annrow input[type=text]{width:100%;min-width:0;min-height:32px;font-size:12px;padding:0 4px}
 .annrow .z{font-size:11px;color:var(--md-sys-color-on-surface-variant);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .annfld{display:flex;align-items:center;min-width:0}.annfld input{flex:1;min-width:0}
@@ -284,6 +285,7 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
 <nav class="tabs" role="tablist" aria-label="Seções">
   <button role="tab" id="tab-vista" aria-controls="p-vista" aria-selected="true">Vista</button>
   <button role="tab" id="tab-conteudo" aria-controls="p-conteudo" aria-selected="false" tabindex="-1">Conteúdo</button>
+  <button role="tab" id="tab-exp" aria-controls="p-exp" aria-selected="false" tabindex="-1">Explodir</button>
   <button role="tab" id="tab-estilo" aria-controls="p-estilo" aria-selected="false" tabindex="-1">Estilo</button>
   <button role="tab" id="tab-doc" aria-controls="p-doc" aria-selected="false" tabindex="-1">Documentação</button>
   <button role="tab" id="tab-export" aria-controls="p-export" aria-selected="false" tabindex="-1">Exportar</button>
@@ -384,6 +386,33 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <p class="hint">Para horas de sol ou o próprio mapa base: deixe a análise visível no Giraffe com norte para cima e capture. A imagem vai para o plano do terreno.</p>
     <div class="field"><label for="viewSel">Vista do Giraffe</label><div class="ctl"><select id="viewSel"><option value="">— nenhuma —</option></select><button id="btnActivateView">Ativar</button></div></div>
     <div class="row"><button class="primary" id="btnCaptureRaster">Capturar mapa visível</button><button id="btnImportRaster">Importar imagem</button><input type="file" id="fileRaster" accept="image/png,image/jpeg" hidden></div>
+  </section>
+
+  <!-- EXPLODIR -->
+  <section class="panel" id="p-exp" role="tabpanel" aria-labelledby="tab-exp" hidden>
+    <div class="grp" role="heading" aria-level="2">Vista explodida</div>
+    <h2>Explodir elementos</h2>
+    <label class="check"><input type="checkbox" id="expOn">Vista explodida ativa nesta vista</label>
+    <p class="hint">Crie grupos com os elementos que se deslocam. Cada grupo tem deslocamento próprio na vertical (Z) e na horizontal (X/Y, em metros). Cotas, níveis e pontos da aba Documentação acompanham os elementos deslocados.</p>
+    <div id="expBox">
+      <h3 class="sub">Novo grupo</h3>
+      <div class="row"><button id="btnExpNew">Novo grupo da seleção do Giraffe</button></div>
+      <details class="anndet"><summary>Novo grupo por layers</summary>
+        <div id="expLayers" class="list" role="group" aria-label="Layers"></div>
+        <div class="row"><button id="btnExpLay1">Um grupo com os layers marcados</button><button id="btnExpLayN">Um grupo por layer marcado</button></div>
+      </details>
+      <h3 class="sub">Distribuir</h3>
+      <div class="field"><label for="expGap">Espaço entre grupos (m)</label><div class="ctl"><input type="number" id="expGap" step="1" value="15"></div></div>
+      <div class="row"><button id="btnExpDist">Distribuir na vertical (de baixo para cima)</button><button id="btnExpZero">Zerar deslocamentos</button></div>
+      <h3 class="sub">Grupos</h3>
+      <div id="expGroups"></div>
+      <h3 class="sub">Linhas de projeção</h3>
+      <label class="check"><input type="checkbox" id="expProjOn">Mostrar linhas de projeção (na direção do deslocamento)</label>
+      <div class="field"><label for="expProjC">Cor</label><div class="ctl"><input type="color" id="expProjC"></div></div>
+      <div class="field"><label for="expProjW">Espessura</label><div class="ctl"><input type="number" id="expProjW" min="0.2" max="4" step="0.1"></div></div>
+      <div class="field"><label for="expProjD">Traço</label><div class="ctl"><select id="expProjD"><option value="dash">Tracejado</option><option value="dot">Pontilhado</option><option value="solid">Contínuo</option></select></div></div>
+      <label class="check"><input type="checkbox" id="expProjHide">Esconder as linhas atrás dos volumes</label>
+    </div>
   </section>
 
   <!-- ESTILO -->
@@ -575,7 +604,22 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
       <p class="hint" id="annPlaceInfo" aria-live="polite"></p>
       <div id="annMarks"></div>
 
-      <h3 class="sub">6. Aparência</h3>
+      <h3 class="sub">6. Chamadas</h3>
+      <p class="hint">Textos automáticos sobre os elementos. Campos: {uso} {sigla} {pav} {pavs} {alt} {area} {areat} {nome} {layer}. Quebra de linha: Enter. Com a vista explodida ligada, a chamada de um elemento que está num grupo pode valer para o grupo inteiro.</p>
+      <div class="field"><label for="callStyle">Estilo das novas chamadas</label><div class="ctl"><select id="callStyle"><option value="leader">Com linha de chamada</option><option value="over">Sem linha, sobre o elemento</option><option value="face">Colada na fachada</option></select></div></div>
+      <div class="field" id="fCallOr"><label for="callOr">Texto na fachada</label><div class="ctl"><select id="callOr"><option value="h">Horizontal</option><option value="v">Vertical</option></select></div></div>
+      <div class="field"><label for="callTpl">Texto padrão</label><div class="ctl"><textarea id="callTpl" rows="3"></textarea></div></div>
+      <label class="check"><input type="checkbox" id="callByGrp">Chamada do grupo da vista explodida quando o elemento estiver num grupo</label>
+      <div class="row"><button id="btnCallPick">Chamada num elemento (clicar no desenho)</button></div>
+      <div class="row"><button id="btnCallSel">Uma chamada por elemento selecionado no Giraffe</button></div>
+      <div class="row"><button id="btnCallGrp">Uma chamada por grupo da vista explodida</button></div>
+      <p class="hint">Para mover: "Selecionar, mover e apagar no desenho" (item 5) e arraste a chamada.</p>
+      <div class="field"><label for="callSize">Texto das chamadas (px, 0 = igual às cotas)</label><div class="ctl"><input type="number" id="callSize" min="0" max="80" step="0.5"></div></div>
+      <div class="field"><label for="callH">Altura do texto na fachada (m)</label><div class="ctl"><input type="number" id="callH" min="0.2" max="30" step="0.1"></div></div>
+      <label class="check"><input type="checkbox" id="callBold">Primeira linha em negrito</label>
+      <div id="callList"></div>
+
+      <h3 class="sub">7. Aparência</h3>
       <div class="field"><label for="annSize">Texto (px)</label><div class="ctl"><input type="number" id="annSize" min="4" max="60" step="0.5"></div></div>
       <div class="field"><label for="annColor">Cor</label><div class="ctl"><input type="color" id="annColor"></div></div>
       <label class="check"><input type="checkbox" id="annAutoC">Texto claro automático sobre fundo escuro (ex.: terreno cortado)</label>
@@ -622,14 +666,22 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V93 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V95 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V93 */
+/* KV Axonometria — Beta V95 */
+/* V95: Chamadas na aba Documentação — texto automático com uso, nº de pavimentos, altura, área, nome e layer de cada
+   elemento ou grupo da vista explodida; três estilos: com linha de chamada, sem linha sobre o elemento e colada na fachada
+   (horizontal ou vertical, no plano da fachada). Chamadas acompanham a vista explodida e podem ser arrastadas no desenho.
+   V94 (anterior): */
+/* V94: Aba "Explodir" — grupos de elementos (seleção do Giraffe ou layers) deslocados na vertical e na horizontal, com
+   linhas de projeção na direção do deslocamento; cotas, níveis e pontos personalizados acompanham os elementos deslocados
+   (valores continuam os da posição real).
+   V93 (anterior): */
 /* V93: Encaixe das cotas só em vértices e arestas visíveis (testados no buffer de profundidade do desenho); ocultos são
    ignorados, inclusive no meio de arestas parcialmente escondidas.
    V92 (anterior): */
@@ -861,7 +913,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V93';
+const VERSION = 'V95';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1465,6 +1517,7 @@ function pushFeature(list, f, src, P, opts = {}) {
     id: featId(f), src, lk: '', hiddenG: p._visible === false, colorReal: propColor(p) != null, so: +(p.stackOrder ?? p._stackOrder ?? 0) || 0, scn: scnOf(p), fop: p.fillOpacity != null && isFinite(+p.fillOpacity) ? +p.fillOpacity : undefined,
     layer: String(opts.layer ?? p.layerId ?? p.layer ?? p.layerName ?? '').trim() || (p.sp_tag ? 'Temporário · ' + String(p.sp_tag).split(/[:_-]/)[0] : 'Sem camada'),
     usage: String(p.usage ?? p._usage ?? p.use ?? 'Sem uso'),
+    name: p.name != null && String(p.name).trim() ? String(p.name).trim() : undefined,
     be: p._baseElevation != null && isFinite(+p._baseElevation) ? +p._baseElevation : undefined,
     color: toHex(propColor(p), hashColor(p.usage ?? p.layerId ?? src)),
   };
@@ -1586,7 +1639,7 @@ const ANN_EL = [['chain', 'Cadeia piso a piso'], ['total', 'Altura total'], ['lv
 const ANN_POS = [['left', 'Esq.'], ['mid', 'Meio'], ['right', 'Dir.'], ['off', 'Não']];
 const ANN0 = { on: false, auto: true, sets: [], ref: { mode: 'terrain', baseId: null, val: null }, terreo: {}, lvMode: 'abs', lvlWhich: 'top', lvOn: {},
   pos: { chain: 'right', total: 'right', lvl: 'right', num: 'left', name: 'left', title: 'mid' }, sep: ' – ', alN: 'end', alU: 'start', numTpl: '{n}º Pavto.', subTpl: '{n}º Subsolo', wT: 'Térreo', useMode: 'full', sig: {}, txtN: {}, txtU: {},
-  size: 11, color: '#1B1B1B', colorL: '#FFFFFF', autoC: true, halo: false, haloC: '#FFFFFF', haloW: 2, colN: {}, colU: {}, size2: 0, lw: 0.6, off: 16, gap: 18, dec: 2, marks: [], adj: {} };
+  size: 11, color: '#1B1B1B', colorL: '#FFFFFF', autoC: true, halo: false, haloC: '#FFFFFF', haloW: 2, colN: {}, colU: {}, size2: 0, lw: 0.6, off: 16, gap: 18, dec: 2, marks: [], adj: {}, calls: [], callStyle: 'leader', callOr: 'h', callTpl: '{uso}\n{pavs}', callSize: 0, callH: 2, callBold: true, callByGrp: true };
 function annS() {
   const a = (S.view.ann = S.view.ann || {});
   if (!a.pos && (a.chain !== undefined || a.names !== undefined || a.tpl !== undefined)) { // migração V68–V70
@@ -1688,7 +1741,9 @@ function annBuild(o) {
   const lvW = fs * 0.6 * 7 + 12;
   if (!S._pubRect) { S._annNameHits = []; S._annHits = []; }
   const HIT = (h) => { if (!S._pubRect) S._annHits.push(h); };
+  const V0 = V;
   for (const set of sets) {
+    const eo = ((set.core || set.mem)[0] && ANN_EO.get((set.core || set.mem)[0])) || null; const V = eo ? { ...V0, P: (x, y, z) => V0.P(x + eo[0], y + eo[1], z + eo[2]) } : V0;
     const adj = (a.adj || {})[set.id] || {}; const DX = (el) => (+(adj.dx?.[el]) || 0) * sc;
     if (!set.mem.length) { info.push(`${set.name}: nenhum volume visível`); continue; }
     const fl = annFloors(a, set); const lv = fl.lv; if (lv.length < 2) continue;
@@ -1776,7 +1831,8 @@ function annBuild(o) {
     cache.push(entry);
     if (!fl.absOk && a.lvMode === 'abs') info.push(`${set.name}: sem cota do terreno — níveis relativos ao térreo`);
   }
-  if ((a.marks || []).length) { const mg = annMarksSVG(a, V, sc, ox, oy, ln, tx, tick, c, lw, fs, dec, lvSym, (x) => { let best = null, bd = Infinity; for (const e of cache) { const d = x < e.mnX ? e.mnX - x : x > e.mxX ? x - e.mxX : 0; if (d < bd) { bd = d; best = e; } } return best?.fl || null; }, HIT); ANN_AK = null; if (mg) svg += `<g id="${esc(safeId('Cotas · Pontos'))}" data-kv-ann-set="pontos" data-name="Cotas · Pontos">${mg}</g>`; }
+  if ((a.marks || []).length) { const mg = annMarksSVG(a, V0 || V, sc, ox, oy, ln, tx, tick, c, lw, fs, dec, lvSym, (x) => { let best = null, bd = Infinity; for (const e of cache) { const d = x < e.mnX ? e.mnX - x : x > e.mxX ? x - e.mxX : 0; if (d < bd) { bd = d; best = e; } } return best?.fl || null; }, HIT); ANN_AK = null; if (mg) svg += `<g id="${esc(safeId('Cotas · Pontos'))}" data-kv-ann-set="pontos" data-name="Cotas · Pontos">${mg}</g>`; }
+  if ((a.calls || []).length) { let mnX = Infinity, mxX = -Infinity; for (const it of prisms) { const [m, M] = X(it); mnX = Math.min(mnX, m); mxX = Math.max(mxX, M); } const cg = annCallsSVG(a, typeof V0 !== 'undefined' ? V0 : V, sc, ox, oy, { fs, c, lw, F, FONT, bgL, cL, HIT, tx, midX: (mnX + mxX) / 2 }); if (cg) svg += `<g id="${esc(safeId('Cotas · Chamadas'))}" data-kv-ann-set="chamadas" data-name="Cotas · Chamadas">${cg}</g>`; }
   if (!S._pubRect) { S._annLast = cache; S._annInfo = sets.length ? `${cache.length} conjunto(s) cotado(s).${info.length ? ' ' + info.join('; ') + '.' : ''}` : 'Nenhum conjunto: crie um conjunto ou ligue a cotagem automática.'; }
   ANN_AK = null; return svg ? `<g id="L_Cotas" data-kv-ann-root="1" data-name="Cotas">${svg}</g>` : '';
 }
@@ -1815,7 +1871,7 @@ function annPosTblHTML(a) {
 function annSetPos(el, p) { const a = annS(); a.pos[el] = p; annCommit(true); }
 function annCyclePos(el) { const a = annS(); const order = ['right', 'left', 'mid', 'off']; const k = el === 'numname' ? 'num' : el; const nx = order[(order.indexOf(a.pos[k]) + 1) % order.length]; if (el === 'numname') { a.pos.num = nx; a.pos.name = nx; annCommit(true); } else annSetPos(el, nx); setTimeout(() => document.querySelector(`[data-annpv="${el}"]`)?.focus(), 0); }
 
-let ANN_AK = null; const annAK = () => (ANN_AK ? ` data-kv-ann="${esc(ANN_AK[0])}" data-kv-ann-type="${ANN_AK[1]}"` : '');
+let ANN_AK = null; const ANN_EO = new WeakMap(); /* item original → deslocamento da vista explodida */ const annAK = () => (ANN_AK ? ` data-kv-ann="${esc(ANN_AK[0])}" data-kv-ann-type="${ANN_AK[1]}"` : '');
 S.annPlace = null; S._annSnap = null; S._annHov = null; S._annNameHits = [];
 function annRefG(a) { // referência global de nível (para pontos personalizados)
   let zT = 0, B = null; const mode = a.ref?.mode;
@@ -1828,12 +1884,12 @@ function annRefG(a) { // referência global de nível (para pontos personalizado
 }
 function annLvText(a, R, z, k, dec) { const v = R.abs(z, k); if (a.lvMode === 'rel' || v == null) { const r = z - R.zT; return Math.abs(r) < 0.005 ? '±' + annNum(0, dec) : (r > 0 ? '+' : '') + annNum(r, dec); } return annNum(v, dec); }
 function annMarksSVG(a, V, sc, ox, oy, ln, tx, tick, c, lw, fs, dec, lvSym, refFor, HIT) { if (!S._pubRect) S._annMarkTxt = {}; const ov = Math.max(3, fs * 0.55);
-  const R = annRefG(a); const F = (v) => +v.toFixed(2); const S2 = (p) => { const q = V.P(p[0], p[1], p[2]); return [q[0] * sc + ox, q[1] * sc + oy]; }; let g = '';
+  const R = annRefG(a); const F = (v) => +v.toFixed(2); let EG = null; const S2 = (p, eg) => { const o = expOffOf(eg !== undefined ? eg : EG); const q = V.P(p[0] + o[0], p[1] + o[1], p[2] + o[2]); return [q[0] * sc + ox, q[1] * sc + oy]; }; let g = '';
   for (const m of a.marks || []) {
-    ANN_AK = [m.id, m.t === 'lv' ? 'mark-level' : 'mark-dim'];
+    ANN_AK = [m.id, m.t === 'lv' ? 'mark-level' : 'mark-dim']; EG = m.eg || null;
     if (m.t === 'lv') { const [x0, y] = S2(m.p); const x = x0 + (+m.dx || 0) * sc; const sg = m.side === 'l' ? -1 : 1; const flr = refFor ? refFor(x0) : null; const s0 = flr ? annLvStr(a, flr, m.p[2], dec) : annLvText(a, R, m.p[2], m.k, dec); if (!S._pubRect) S._annMarkTxt[m.id] = s0; const s = m.txt ? m.txt.replace(/\{v\}/g, s0) : s0; const L = Math.max(30, s.length * fs * 0.58 + 10);
       g += lvSym(x, y, sg, s); if (HIT) { const w = Math.max(fs * 2.2, s.length * fs * 0.56) + 6; HIT({ t: 'mark', id: m.id, nm: `cota de nível ${s}`, x0: Math.min(x - sg * fs * 0.8, x + sg * w), x1: Math.max(x - sg * fs * 0.8, x + sg * w), y0: y - fs * 2.4, y1: y + 2 }); } }
-    else if (m.t === 'dim') { const A = S2(m.a), B = S2(m.b);
+    else if (m.t === 'dim') { const A = S2(m.a, m.ega ?? m.eg ?? null), B = S2(m.b, m.egb ?? m.eg ?? null);
       if (m.dir === 'h') { const y = V.P(0, 0, m.pos)[1] * sc + oy; const d = Math.abs((V.P(m.a[0], m.a[1], 0)[0]) - V.P(m.b[0], m.b[1], 0)[0]); const s = m.txt ? m.txt.replace(/\{v\}/g, annNum(d, dec)) : annNum(d, dec);
         for (const P of [A, B]) g += ln(P[0], P[1] + (y > P[1] ? 2 : -2), P[0], y + (y > P[1] ? ov : -ov), lw * 0.6, ' stroke-opacity="0.7"');
         { const d = A[0] < B[0] ? 1 : -1; g += ln(A[0] - d * ov, y, B[0] + d * ov, y); } g += tick(A[0], y) + tick(B[0], y) + tx((A[0] + B[0]) / 2, y - 3, s, 'middle'); if (HIT) HIT({ t: 'mark', id: m.id, nm: `cota horizontal ${s}`, x0: Math.min(A[0], B[0]), x1: Math.max(A[0], B[0]), y0: y - fs * 1.2, y1: y + 4 }); }
@@ -1845,44 +1901,48 @@ function annMarksSVG(a, V, sc, ox, oy, ln, tx, tick, c, lw, fs, dec, lvSym, refF
 }
 function annCollectSnap(V, sc, ox, oy, prisms, tcProfile, others, vis) { // candidatos a encaixe (coordenadas da tela + ponto 3D)
   vis = vis || (() => true); const pts = []; const segs = []; const S2 = (x, y, z) => { const q = V.P(x, y, z); return [q[0] * sc + ox, q[1] * sc + oy]; };
-  const sp = (x, y, z, k) => { if (!vis(x, y, z)) return; const q = S2(x, y, z); pts.push({ x: q[0], y: q[1], p: [x, y, z], k }); };
-  const sg = (P, Q, k) => { if (segs.length > 60000) return; const a = S2(P[0], P[1], P[2]), b = S2(Q[0], Q[1], Q[2]); if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 2) return; segs.push({ a, b, P, Q, k }); };
-  for (const it of prisms) { if (pts.length > 60000) break; const zs = [it.z0, it.z1]; const fb = it.fb ?? it.z0; if (it.fstep > 0 && it.lv < 150) for (let k = 1; k <= it.lv; k++) { const z = fb + k * it.fstep; if (z > it.z0 + 1e-3 && z < it.z1 - 1e-3) zs.push(z); }
+  let EGc = null; const sp = (x, y, z, k) => { if (!vis(x, y, z)) return; const q = S2(x, y, z); pts.push({ x: q[0], y: q[1], p: [x, y, z], k, eg: EGc?.g, eo: EGc?.o }); };
+  const sg = (P, Q, k) => { if (segs.length > 60000) return; const a = S2(P[0], P[1], P[2]), b = S2(Q[0], Q[1], Q[2]); if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 2) return; segs.push({ a, b, P, Q, k, eg: EGc?.g, eo: EGc?.o }); };
+  for (const it of prisms) { if (pts.length > 60000) break; EGc = EXPOFF.get(it) || null; const zs = [it.z0, it.z1]; const fb = it.fb ?? it.z0; if (it.fstep > 0 && it.lv < 150) for (let k = 1; k <= it.lv; k++) { const z = fb + k * it.fstep; if (z > it.z0 + 1e-3 && z < it.z1 - 1e-3) zs.push(z); }
     for (const r of it.poly) for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; for (const z of zs) { sp(p[0], p[1], z, 'vol'); sg([p[0], p[1], z], [q[0], q[1], z], 'vol'); } sg([p[0], p[1], it.z0], [p[0], p[1], it.z1], 'vol'); } }
-  for (const it of others || []) { if (it.kind !== 'mesh' || it.lk?.startsWith('map|') || !it.faces) continue; for (const f of it.faces) { if (pts.length > 80000) break; for (let i = 0; i < f.length; i++) { const p = f[i], q = f[(i + 1) % f.length]; sp(p[0], p[1], p[2], 'vol'); sg(p, q, 'vol'); } } }
+  EGc = null;
+  for (const it of others || []) { EGc = EXPOFF.get(it) || null; if (it.kind !== 'mesh' || it.lk?.startsWith('map|') || !it.faces) continue; for (const f of it.faces) { if (pts.length > 80000) break; for (let i = 0; i < f.length; i++) { const p = f[i], q = f[(i + 1) % f.length]; sp(p[0], p[1], p[2], 'vol'); sg(p, q, 'vol'); } } }
+  EGc = null;
   for (const [P, Q] of tcProfile || []) { sg(P, Q, 'terr'); sp(P[0], P[1], P[2], 'terr'); }
   S._annSnap = { pts, segs, sc, ox, oy, rx: V.rx, ry: V.ry, elev: V.elev, vis };
 }
 function annSnapAt(p) {
   const Sn = S._annSnap; if (!Sn) return null; const tol = 12 * pxUnit(); let best = null, bd = tol;
-  for (const c of Sn.pts) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bd) { bd = d; best = { x: c.x, y: c.y, p: c.p, k: c.k, snap: true }; } }
+  for (const c of Sn.pts) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bd) { bd = d; best = { x: c.x, y: c.y, p: c.p, k: c.k, snap: true, eg: c.eg, eo: c.eo }; } }
   if (best) return best;
   for (const s of Sn.segs) { const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1]; const L2 = dx * dx + dy * dy; if (!L2) continue; const t = Math.max(0, Math.min(1, ((p.x - s.a[0]) * dx + (p.y - s.a[1]) * dy) / L2)); const x = s.a[0] + dx * t, y = s.a[1] + dy * t; const d = Math.hypot(x - p.x, y - p.y);
-    if (d < bd) { const P3 = s.P.map((v, i) => v + (s.Q[i] - v) * t); if (Sn.vis && !Sn.vis(P3[0], P3[1], P3[2])) continue; bd = d; best = { x, y, p: P3, k: s.k || 'terr', snap: true, edge: true }; } }
+    if (d < bd) { const P3 = s.P.map((v, i) => v + (s.Q[i] - v) * t); if (Sn.vis && !Sn.vis(P3[0], P3[1], P3[2])) continue; bd = d; best = { x, y, p: P3, k: s.k || 'terr', snap: true, edge: true, eg: s.eg, eo: s.eo, sP: s.P, sQ: s.Q }; } }
   if (best) return best;
   if (!Sn.elev) return null; // em axonometria o ponto livre não tem profundidade: só com encaixe
   const X = (p.x - Sn.ox) / Sn.sc, z = -(p.y - Sn.oy) / Sn.sc; return { x: p.x, y: p.y, p: [X * Sn.rx, X * Sn.ry, z], k: 'free', snap: false };
 }
-const ANN_PLACE_TXT = { lv: 'Clique no ponto da cota de nível.', dv: ['Clique no 1º ponto.', 'Clique no 2º ponto.', 'Clique onde fica a linha de cota.'], dh: ['Clique no 1º ponto.', 'Clique no 2º ponto.', 'Clique onde fica a linha de cota.'], pick: 'Clique nos nomes de pavimento para marcar/desmarcar. Esc encerra.', corner: 'Clique na quina do edifício que serve de referência (círculo azul).', edit: 'Clique numa cota para selecionar. Arraste para os lados (ou use as setas) para mover; Delete apaga; Esc sai.' };
-function annPlaceMsg(quiet) { const P = S.annPlace; const el = document.getElementById('annPlaceInfo'); const t = !P ? '' : Array.isArray(ANN_PLACE_TXT[P.t]) ? ANN_PLACE_TXT[P.t][P.pts.length] : ANN_PLACE_TXT[P.t]; if (el) el.textContent = t; $$('#btnAnnLv,#btnAnnDv,#btnAnnDh,#btnAnnPick,#btnAnnEdit,#btnAnnEdit2').forEach((b) => b.setAttribute('aria-pressed', String(!!P && ({ lv: ['btnAnnLv'], dv: ['btnAnnDv'], dh: ['btnAnnDh'], pick: ['btnAnnPick'], edit: ['btnAnnEdit', 'btnAnnEdit2'] }[P.t] || []).includes(b.id)))); if (t && !quiet) toast(t); }
+const ANN_PLACE_TXT = { call: 'Clique sobre o volume (numa quina ou aresta para fixar o ponto). Esc cancela.', lv: 'Clique no ponto da cota de nível.', dv: ['Clique no 1º ponto.', 'Clique no 2º ponto.', 'Clique onde fica a linha de cota.'], dh: ['Clique no 1º ponto.', 'Clique no 2º ponto.', 'Clique onde fica a linha de cota.'], pick: 'Clique nos nomes de pavimento para marcar/desmarcar. Esc encerra.', corner: 'Clique na quina do edifício que serve de referência (círculo azul).', edit: 'Clique numa cota para selecionar. Arraste para os lados (ou use as setas) para mover; Delete apaga; Esc sai.' };
+function annPlaceMsg(quiet) { const P = S.annPlace; const el = document.getElementById('annPlaceInfo'); const t = !P ? '' : Array.isArray(ANN_PLACE_TXT[P.t]) ? ANN_PLACE_TXT[P.t][P.pts.length] : ANN_PLACE_TXT[P.t]; if (el) el.textContent = t; $$('#btnAnnLv,#btnAnnDv,#btnAnnDh,#btnAnnPick,#btnAnnEdit,#btnAnnEdit2,#btnCallPick').forEach((b) => b.setAttribute('aria-pressed', String(!!P && ({ lv: ['btnAnnLv'], dv: ['btnAnnDv'], dh: ['btnAnnDh'], pick: ['btnAnnPick'], edit: ['btnAnnEdit', 'btnAnnEdit2'], call: ['btnCallPick'] }[P.t] || []).includes(b.id)))); if (t && !quiet) toast(t); }
 
 /* ---- V76: selecionar, mover (horizontal) e apagar cotas no desenho ---- */
 S._annEdit = null; S._annDrag = null; S._annHits = [];
-const annEditIs = (r) => { const s = S._annEdit; return !!s && r.t === s.t && (s.t === 'mark' ? r.id === s.id : r.set === s.set && r.el === s.el); };
-function annHitAt(p) { const hs = (S._annHits || []).filter((r) => p.x >= r.x0 - 3 && p.x <= r.x1 + 3 && p.y >= r.y0 - 3 && p.y <= r.y1 + 3); if (!hs.length) return null; hs.sort((q, r) => (q.t === 'mark' ? 0 : 1) - (r.t === 'mark' ? 0 : 1) || (q.x1 - q.x0) * (q.y1 - q.y0) - (r.x1 - r.x0) * (r.y1 - r.y0)); return hs[0]; }
+const annEditIs = (r) => { const s = S._annEdit; return !!s && r.t === s.t && (s.t === 'mark' || s.t === 'call' ? r.id === s.id : r.set === s.set && r.el === s.el); };
+function annHitAt(p) { const hs = (S._annHits || []).filter((r) => p.x >= r.x0 - 3 && p.x <= r.x1 + 3 && p.y >= r.y0 - 3 && p.y <= r.y1 + 3); if (!hs.length) return null; hs.sort((q, r) => (q.t === 'mark' || q.t === 'call' ? 0 : 1) - (r.t === 'mark' || r.t === 'call' ? 0 : 1) || (q.x1 - q.x0) * (q.y1 - q.y0) - (r.x1 - r.x0) * (r.y1 - r.y0)); return hs[0]; }
 function annEditInfo() { const el = document.getElementById('annEditInfo'); const s = S._annEdit; if (el) el.textContent = s ? `Selecionado: ${s.nm}. Arraste ou use ← → para mover; Delete apaga.` : S.annPlace?.t === 'edit' ? 'Nada selecionado: clique numa cota no desenho.' : ''; ['#btnAnnDelSel', '#btnAnnDxReset'].forEach((q) => { const b = document.querySelector(q); if (b) b.disabled = !s; }); }
-function annEditBase(h) { const a = annS(); if (h.t === 'mark') { const m = a.marks.find((x) => x.id === h.id); if (!m) return null; return m.t === 'lv' ? +m.dx || 0 : +m.pos || 0; } return +(a.adj?.[h.set]?.dx?.[h.el]) || 0; }
+function annEditBase(h) { const a = annS(); if (h.t === 'call') return [...(h.off || [0, 0])]; if (h.t === 'mark') { const m = a.marks.find((x) => x.id === h.id); if (!m) return null; return m.t === 'lv' ? +m.dx || 0 : +m.pos || 0; } return +(a.adj?.[h.set]?.dx?.[h.el]) || 0; }
 function annEditApply(h, base, dxPx, dyPx) { const a = annS(); const sc = S._annSnap?.sc || 1;
+  if (h.t === 'call') { const c = (a.calls || []).find((x) => x.id === h.id); if (c) c.off = [+(base[0] + dxPx / sc).toFixed(3), +(base[1] + dyPx / sc).toFixed(3)]; return; }
   if (h.t === 'mark') { const m = a.marks.find((x) => x.id === h.id); if (!m) return; if (m.t === 'lv') m.dx = +(base + dxPx / sc).toFixed(3); else if (m.dir === 'h') m.pos = +(base - dyPx / sc).toFixed(3); else m.pos = +(base + dxPx / sc).toFixed(3); return; }
   a.adj = a.adj || {}; const j = (a.adj[h.set] = a.adj[h.set] || {}); j.dx = j.dx || {}; j.dx[h.el] = +(base + dxPx / sc).toFixed(3); }
 function annEditDown(p) { const h = annHitAt(p); S._annEdit = h ? { ...h } : null; S._annDrag = h ? { x: p.x, y: p.y, base: annEditBase(h), moved: false } : null; annEditInfo(); drawOverlay(); }
 function annEditMove(p) { const d = S._annDrag; if (!d || !S._annEdit) return; const dx = p.x - d.x, dy = p.y - d.y; if (!d.moved && Math.hypot(dx, dy) < 3) return; d.moved = true; annEditApply(S._annEdit, d.base, dx, dy); scheduleRender(true); }
 function annEditUp() { const d = S._annDrag; if (!d) return; S._annDrag = null; if (d.moved) { render(); persist(); annMarksUI(); } drawOverlay(); }
 function annEditDelete() { const s = S._annEdit; if (!s) return; const a = annS();
-  if (s.t === 'mark') { a.marks = a.marks.filter((m) => m.id !== s.id); toast('Cota apagada.'); }
+  if (s.t === 'call') { a.calls = (a.calls || []).filter((c) => c.id !== s.id); toast('Chamada apagada.'); }
+  else if (s.t === 'mark') { a.marks = a.marks.filter((m) => m.id !== s.id); toast('Cota apagada.'); }
   else { a.adj = a.adj || {}; const j = (a.adj[s.set] = a.adj[s.set] || {}); j.hid = j.hid || {}; if (s.el === 'lab') { j.hid.num = true; j.hid.name = true; } else j.hid[s.el] = true; toast('Apagado deste conjunto. "Mostrar itens apagados" (item 4) traz de volta.'); }
   S._annEdit = null; annEditInfo(); annCommit(true); drawOverlay(); }
-function annEditReset() { const s = S._annEdit; if (!s) return; const a = annS(); if (s.t === 'mark') { const m = a.marks.find((x) => x.id === s.id); if (m && m.t === 'lv') m.dx = 0; } else if (a.adj?.[s.set]?.dx) delete a.adj[s.set].dx[s.el]; annCommit(false); drawOverlay(); }
+function annEditReset() { const s = S._annEdit; if (!s) return; const a = annS(); if (s.t === 'call') { const c = (a.calls || []).find((x) => x.id === s.id); if (c) c.off = null; } else if (s.t === 'mark') { const m = a.marks.find((x) => x.id === s.id); if (m && m.t === 'lv') m.dx = 0; } else if (a.adj?.[s.set]?.dx) delete a.adj[s.set].dx[s.el]; annCommit(false); drawOverlay(); }
 function annEditNudge(dxPx) { const s = S._annEdit; if (!s) return; annEditApply(s, annEditBase(s), dxPx, 0); render(); persist(); drawOverlay(); }
 function annCornerStart(side) { const set = annCurSet(); if (!set) { toast('Escolha um conjunto no item 4.'); return; } annPlaceStart('corner'); if (S.annPlace) S.annPlace.side = side; }
 function annPlaceStart(t) {
@@ -1894,11 +1954,13 @@ function annPlaceStop() { S.annPlace = null; S._annHov = null; S._annEdit = null
 function annPlaceClick(p) {
   const P = S.annPlace; const a = annS(); const id = 'm' + Date.now().toString(36);
   if (P.t === 'edit') { annEditDown(p); return; }
+  if (P.t === 'call') { callPlace(p); return; }
   if (P.t === 'pick') { const h = S._annNameHits.find((r) => p.x >= r.x0 - 2 && p.x <= r.x1 + 2 && p.y >= r.y0 - 2 && p.y <= r.y1 + 2); if (!h) return; if (S._annSel.has(h.key)) S._annSel.delete(h.key); else S._annSel.add(h.key); if (a._pick !== h.set) { a._pick = h.set; } annListUI(true); drawOverlay(); return; }
   if (P.t === 'corner') { const s = annSnapAt(p); if (!s?.snap || s.k !== 'vol' || s.edge) { toast('Clique numa quina do edifício (círculo azul).'); return; } const set = annCurSet(); if (!set) return; a.adj = a.adj || {}; const j = (a.adj[set.id] = a.adj[set.id] || {}); j.corner = j.corner || {}; j.corner[P.side] = [+s.p[0].toFixed(3), +s.p[1].toFixed(3)]; annPlaceStop(); annCommit(true); toast(`Quina ${P.side === 'left' ? 'esquerda' : 'direita'} de ${set.name} definida.`); return; }
-  if (P.pts.length === 2) { const Sn = S._annSnap; const dir = P.t === 'dh' ? 'h' : 'v'; const pos = dir === 'h' ? +(-(p.y - Sn.oy) / Sn.sc).toFixed(3) : +((p.x - Sn.ox) / Sn.sc).toFixed(3); a.marks.push({ id, t: 'dim', dir, a: P.pts[0].p.map((v) => +v.toFixed(3)), b: P.pts[1].p.map((v) => +v.toFixed(3)), pos, txt: '' }); annPlaceStop(); annCommit(true); toast('Cota criada.'); return; }
+  if (P.pts.length === 2) { const Sn = S._annSnap; const dir = P.t === 'dh' ? 'h' : 'v'; const pos = dir === 'h' ? +(-(p.y - Sn.oy) / Sn.sc).toFixed(3) : +((p.x - Sn.ox) / Sn.sc).toFixed(3); const un = (q) => (q.eo ? q.p.map((v, i) => v - q.eo[i]) : q.p); a.marks.push({ id, t: 'dim', dir, a: un(P.pts[0]).map((v) => +v.toFixed(3)), b: un(P.pts[1]).map((v) => +v.toFixed(3)), pos, txt: '', ega: P.pts[0].eg || null, egb: P.pts[1].eg || null }); annPlaceStop(); annCommit(true); toast('Cota criada.'); return; }
   const s = annSnapAt(p); if (!s) { if (S._annSnap && !S._annSnap.elev) toast('Em axonometria, clique numa quina ou topo (círculo azul).'); return; }
-  if (P.t === 'lv') { a.marks.push({ id, t: 'lv', p: s.p.map((v) => +v.toFixed(3)), k: s.k, side: 'r', txt: '' }); annPlaceStop(); annCommit(true); toast('Cota de nível criada.'); return; }
+  const unOff = (q) => (q.eo ? q.p.map((v, i) => v - q.eo[i]) : q.p);
+  if (P.t === 'lv') { a.marks.push({ id, t: 'lv', p: unOff(s).map((v) => +v.toFixed(3)), k: s.k, side: 'r', txt: '', eg: s.eg || null }); annPlaceStop(); annCommit(true); toast('Cota de nível criada.'); return; }
   if (P.pts.length < 2) { P.pts.push(s); annPlaceMsg(); drawOverlay(); return; }
   const Sn = S._annSnap; const dir = P.t === 'dh' ? 'h' : 'v'; const pos = dir === 'h' ? +(-(p.y - Sn.oy) / Sn.sc).toFixed(3) : +((p.x - Sn.ox) / Sn.sc).toFixed(3);
   a.marks.push({ id, t: 'dim', dir, a: P.pts[0].p.map((v) => +v.toFixed(3)), b: P.pts[1].p.map((v) => +v.toFixed(3)), pos, txt: '' }); annPlaceStop(); annCommit(true); toast('Cota criada.');
@@ -1939,6 +2001,180 @@ function annBind2() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.annPlace) { e.preventDefault(); e.stopPropagation(); annPlaceStop(); } }, true);
 }
 
+
+/* ---------------- VISTA EXPLODIDA (V94) ---------------- */
+const EXP0 = { on: false, groups: [], gap: 15, proj: { on: true, color: '#555555', w: 0.8, dash: 'dash', hide: true } };
+function expS() { const e = (S.view.exp = S.view.exp || {}); for (const k of Object.keys(EXP0)) if (e[k] === undefined) e[k] = cloneJ(EXP0[k]); e.proj = { ...EXP0.proj, ...e.proj }; return e; }
+const EXPOFF = new WeakMap(); // item deslocado → {g, o:[dx,dy,dz], orig}
+function expGroupOf(e, it) { for (const g of e.groups) { if (g.on === false) continue; if ((g.ids || []).map(String).includes(String(it.id)) || (g.layers || []).includes(it.layer)) return g; } return null; }
+function expShift(it, o) { const [dx, dy, dz] = o; const sh = (p) => (p.length >= 3 ? [p[0] + dx, p[1] + dy, p[2] + dz, ...p.slice(3)] : [p[0] + dx, p[1] + dy]);
+  const r = { ...it }; if (it.poly) r.poly = it.poly.map((ring) => ring.map(sh)); if (it.pts) r.pts = it.pts.map(sh); if (it.faces) r.faces = it.faces.map((f) => f.map(sh)); if (it.pos) r.pos = sh(it.pos);
+  for (const k of ['z0', 'z1', 'z', 'fb']) if (typeof it[k] === 'number') r[k] = it[k] + dz; return r; }
+function expApply(items) {
+  const e = S.view.exp; if (!e?.on || !(e.groups || []).length) return items;
+  return items.map((it) => { if (it.lk?.startsWith('map|')) return it; const g = expGroupOf(e, it); if (!g) return it; const o = [+g.dx || 0, +g.dy || 0, +g.dz || 0]; if (!o[0] && !o[1] && !o[2]) return it; const r = expShift(it, o); EXPOFF.set(r, { g: g.id, o, orig: it }); return r; });
+}
+const expOffOf = (gid) => { const e = S.view.exp; if (!e?.on || !gid) return [0, 0, 0]; const g = (e.groups || []).find((x) => x.id === gid && x.on !== false); return g ? [+g.dx || 0, +g.dy || 0, +g.dz || 0] : [0, 0, 0]; };
+function expProjOps(items, V) { // linhas de projeção: dos cantos da base deslocada até a posição original
+  const e = S.view.exp; if (!e?.on || e.proj?.on === false) return []; const out = []; const by = new Map();
+  for (const it of items) { const m = EXPOFF.get(it); if (!m || it.kind !== 'prism') continue; let b = by.get(m.g); if (!b) by.set(m.g, (b = { o: m.o, pts: [], z0: Infinity })); for (const r of m.orig.poly) for (const p of r) b.pts.push([p[0], p[1]]); b.z0 = Math.min(b.z0, m.orig.z0); }
+  for (const [gid, b] of by) { const g = e.groups.find((x) => x.id === gid); if (g?.proj === false) continue; const hull = convexHull(b.pts); const [dx, dy, dz] = b.o;
+    for (const p of hull) { const A = [p[0], p[1], b.z0], B = [p[0] + dx, p[1] + dy, b.z0 + dz]; const op = { t: 'line', g: 'Linhas de projeção', pts: [V.P(...A), V.P(...B)], stroke: e.proj.color || '#555555', sw: +e.proj.w || 0.8, dash: e.proj.dash || 'dash' }; if (e.proj.hide !== false) op.w3 = [A, B]; else op.top = true; out.push(op); } }
+  return out;
+}
+function convexHull(P) { const pts = P.map((p) => [p[0], p[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (pts.length < 3) return pts; const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); const lo = [], up = [];
+  for (const p of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); } for (const p of pts.slice().reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); } up.pop(); lo.pop(); return lo.concat(up); }
+function expSyncUI() {
+  const e = expS(); $('#expOn').checked = !!e.on; $('#expGap').value = e.gap ?? 15;
+  const lays = [...new Set(S.items.filter((i) => !i.lk.startsWith('map|')).map((i) => i.layer))].sort(); S._expLay = S._expLay || new Set();
+  $('#expLayers').innerHTML = lays.map((l) => `<label class="check"><input type="checkbox" data-explay="${esc(l)}"${S._expLay.has(l) ? ' checked' : ''}>${esc(l)}</label>`).join('') || '<p class="hint">Nenhum layer.</p>';
+  $('#expGroups').innerHTML = !e.groups.length ? '<p class="hint">Nenhum grupo ainda.</p>' : e.groups.map((g, i) => `<div class="annset"><div class="field"><label for="expN${i}">Nome</label><div class="ctl"><input type="text" id="expN${i}" data-expn="${i}" value="${esc(g.name || '')}"></div></div>
+    <label class="check"><input type="checkbox" data-expon="${i}"${g.on !== false ? ' checked' : ''}>Deslocar este grupo</label>
+    <div class="field"><label for="expZ${i}">Vertical Z (m)</label><div class="ctl"><input type="number" id="expZ${i}" data-expz="${i}" step="1" value="${+g.dz || 0}"></div></div>
+    <div class="field"><label for="expX${i}">Horizontal X (m, leste)</label><div class="ctl"><input type="number" id="expX${i}" data-expx="${i}" step="1" value="${+g.dx || 0}"></div></div>
+    <div class="field"><label for="expY${i}">Horizontal Y (m, norte)</label><div class="ctl"><input type="number" id="expY${i}" data-expy="${i}" step="1" value="${+g.dy || 0}"></div></div>
+    <label class="check"><input type="checkbox" data-expproj="${i}"${g.proj !== false ? ' checked' : ''}>Linhas de projeção deste grupo</label>
+    <p class="hint">${(g.ids || []).length} elemento(s)${(g.layers || []).length ? ' + layers: ' + g.layers.map(esc).join(', ') : ''}</p>
+    <div class="row"><button data-expsel="${i}">Selecionar no Giraffe</button></div>
+    <div class="row"><button data-exprep="${i}">Substituir pela seleção</button><button data-expadd="${i}">Somar seleção</button><button data-expsub="${i}">Tirar seleção</button></div>
+    <div class="row"><button data-expup="${i}" aria-label="Subir ${esc(g.name || '')} na lista">↑</button><button data-expdel="${i}" aria-label="Remover o grupo ${esc(g.name || '')}">Remover</button></div></div>`).join('');
+  $('#expProjOn').checked = e.proj.on !== false; $('#expProjC').value = toHex(e.proj.color || '#555555'); $('#expProjW').value = e.proj.w ?? 0.8; $('#expProjD').value = e.proj.dash || 'dash'; $('#expProjHide').checked = e.proj.hide !== false;
+}
+function expCommit(full) { if (full) expSyncUI(); render(); persist(); }
+function expIdsOf(g) { const ids = new Set((g.ids || []).map(String)); const lys = new Set(g.layers || []); for (const it of S.items) if (lys.has(it.layer)) ids.add(String(it.id)); return [...ids]; }
+function expBind() {
+  const e = () => expS(); const nid = () => 'e' + Date.now().toString(36) + Math.floor(Math.random() * 1e3);
+  $('#expOn').onchange = (ev) => { e().on = ev.target.checked; expCommit(true); };
+  $('#btnExpNew').onclick = async () => { const ids = await annSelIds(); if (!ids.length) { toast('Selecione no Giraffe os elementos do grupo e clique de novo.'); return; } const E = e(); E.groups.push({ id: nid(), name: 'Grupo ' + (E.groups.length + 1), ids, layers: [], dz: 0, dx: 0, dy: 0 }); E.on = true; toast(`Grupo criado com ${ids.length} elemento(s).`); expCommit(true); };
+  $('#expLayers').onchange = (ev) => { const l = ev.target.dataset.explay; if (l == null) return; S._expLay = S._expLay || new Set(); if (ev.target.checked) S._expLay.add(l); else S._expLay.delete(l); };
+  $('#btnExpLay1').onclick = () => { const ls = [...(S._expLay || [])]; if (!ls.length) { toast('Marque um ou mais layers.'); return; } const E = e(); E.groups.push({ id: nid(), name: ls.length === 1 ? ls[0] : 'Grupo ' + (E.groups.length + 1), ids: [], layers: ls, dz: 0, dx: 0, dy: 0 }); E.on = true; S._expLay.clear(); expCommit(true); };
+  $('#btnExpLayN').onclick = () => { const ls = [...(S._expLay || [])]; if (!ls.length) { toast('Marque um ou mais layers.'); return; } const E = e(); for (const l of ls) E.groups.push({ id: nid(), name: l, ids: [], layers: [l], dz: 0, dx: 0, dy: 0 }); E.on = true; S._expLay.clear(); expCommit(true); };
+  $('#expGap').onchange = (ev) => { e().gap = +ev.target.value || 0; persist(); };
+  $('#btnExpDist').onclick = () => { const E = e(); if (!E.groups.length) return; const gap = +E.gap || 0; const zmin = (g) => { const ids = new Set(expIdsOf(g)); let z = Infinity; for (const it of S.items) if (it.kind === 'prism' && ids.has(String(it.id))) z = Math.min(z, it.z0); return z; };
+    const order = E.groups.map((g) => [g, zmin(g)]).sort((a, b) => a[1] - b[1]); order.forEach(([g], i) => { g.dz = i * gap; }); E.on = true; toast('Grupos distribuídos na vertical.'); expCommit(true); };
+  $('#btnExpZero').onclick = () => { for (const g of e().groups) { g.dx = 0; g.dy = 0; g.dz = 0; } expCommit(true); };
+  $('#expGroups').onchange = (ev) => { const t = ev.target; const E = e(); const i = +(t.dataset.expn ?? t.dataset.expon ?? t.dataset.expz ?? t.dataset.expx ?? t.dataset.expy ?? t.dataset.expproj); const g = E.groups[i]; if (!g) return;
+    if (t.dataset.expn != null) g.name = t.value.trim() || 'Grupo'; else if (t.dataset.expon != null) g.on = t.checked; else if (t.dataset.expproj != null) g.proj = t.checked;
+    else { const v = +String(t.value).replace(',', '.') || 0; if (t.dataset.expz != null) g.dz = v; else if (t.dataset.expx != null) g.dx = v; else g.dy = v; }
+    expCommit(false); };
+  $('#expGroups').onclick = async (ev) => { const b = ev.target.closest('button'); if (!b) return; const E = e(); const i = +(b.dataset.expsel ?? b.dataset.exprep ?? b.dataset.expadd ?? b.dataset.expsub ?? b.dataset.expup ?? b.dataset.expdel); const g = E.groups[i]; if (!g) return;
+    if (b.dataset.expsel != null) { await annSelectInGiraffe(expIdsOf(g)); return; }
+    if (b.dataset.expdel != null) { E.groups.splice(i, 1); expCommit(true); return; }
+    if (b.dataset.expup != null) { if (i > 0) { E.groups.splice(i - 1, 0, E.groups.splice(i, 1)[0]); expCommit(true); } return; }
+    const ids = await annSelIds(); if (!ids.length) { toast('Nada selecionado no Giraffe.'); return; }
+    if (b.dataset.exprep != null) { g.ids = ids; g.layers = []; } else if (b.dataset.expadd != null) g.ids = [...new Set([...(g.ids || []).map(String), ...ids])]; else { const rm = new Set(ids); g.ids = (g.ids || []).filter((x) => !rm.has(String(x))); if ((g.layers || []).length) toast('Elementos que entram pelo layer continuam no grupo.'); }
+    toast(`Grupo com ${expIdsOf(g).length} elemento(s).`); expCommit(true); };
+  $('#expProjOn').onchange = (ev) => { e().proj.on = ev.target.checked; expCommit(false); };
+  $('#expProjC').onchange = (ev) => { e().proj.color = ev.target.value; expCommit(false); };
+  $('#expProjW').onchange = (ev) => { const v = +ev.target.value; if (v > 0) { e().proj.w = v; expCommit(false); } };
+  $('#expProjD').onchange = (ev) => { e().proj.dash = ev.target.value; expCommit(false); };
+  $('#expProjHide').onchange = (ev) => { e().proj.hide = ev.target.checked; expCommit(false); };
+}
+
+/* ---------------- CHAMADAS (V95) ---------------- */
+const callFootA = (it) => { let s = 0; (it.poly || []).forEach((r, k) => { let t = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; t += p[0] * q[1] - q[0] * p[1]; } s += (k ? -1 : 1) * Math.abs(t) / 2; }); return Math.max(0, s); };
+function callItemsOf(c) { const ok = (it) => it.kind === 'prism' && !it.lk.startsWith('map|') && isVis(it.lk) && scnVisible(it);
+  let ids; if (c.ref.t === 'grp') { const g = (S.view.exp?.groups || []).find((x) => x.id === c.ref.id); if (!g) return []; ids = new Set(expIdsOf(g)); } else ids = new Set((c.ref.ids || []).map(String));
+  return S.items.filter((it) => ok(it) && ids.has(String(it.id))); }
+function callOffOf(c, its) { const e = S.view.exp; if (!e?.on) return [0, 0, 0]; if (c.ref.t === 'grp') return expOffOf(c.ref.id); const g = its[0] && expGroupOf(e, its[0]); return g ? expOffOf(g.id) : [0, 0, 0]; }
+function callText(a, c, its) {
+  const N = (v, d = 0) => (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }); const U = (arr) => [...new Set(arr.filter((x) => x != null && x !== ''))];
+  const us = U(its.map((i) => annCat(i.usage)?.full || i.usage)); const sg = U(its.map((i) => { const k = annCat(i.usage); return k ? String(a.sig?.[k.full] ?? '').trim() || k.sig : ''; }));
+  const pav = its.reduce((s, i) => s + (i.lv > 0 ? i.lv : 1), 0); let z0 = Infinity, z1 = -Infinity; for (const i of its) { z0 = Math.min(z0, i.z0); z1 = Math.max(z1, i.z1); }
+  const ar = its.reduce((s, i) => s + callFootA(i), 0), art = its.reduce((s, i) => s + callFootA(i) * (i.lv > 0 ? i.lv : 1), 0);
+  const nm = c.ref.t === 'grp' ? ((S.view.exp?.groups || []).find((x) => x.id === c.ref.id)?.name || '') : U(its.map((i) => i.name)).join(' / ');
+  const t = String(c.txt || a.callTpl || '{uso}\n{pavs}');
+  return t.replace(/\{uso\}/g, us.join(' / ')).replace(/\{sigla\}/g, sg.join('/')).replace(/\{pavs\}/g, pav === 1 ? '1 pavimento' : pav + ' pavimentos').replace(/\{pav\}/g, String(pav))
+    .replace(/\{alt\}/g, its.length ? N(z1 - z0, 2) + ' m' : '').replace(/\{areat\}/g, N(art) + ' m²').replace(/\{area\}/g, N(ar) + ' m²').replace(/\{nome\}/g, nm).replace(/\{layer\}/g, U(its.map((i) => i.layer)).join(' / '))
+    .split(/\n|\\n/).map((s) => s.trim()).filter(Boolean);
+}
+function callFace(V, it) { const r = it.poly[0]; let cx = 0, cy = 0; r.forEach((p) => { cx += p[0]; cy += p[1]; }); cx /= r.length; cy /= r.length; const zm = (it.z0 + it.z1) / 2; let best = null, bs = 0;
+  for (let i = 0; i < r.length; i++) { const A = r[i], B = r[(i + 1) % r.length]; const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy); if (L < 0.5) continue; let nx = dy / L, ny = -dx / L; const mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2; if ((mx - cx) * nx + (my - cy) * ny < 0) { nx = -nx; ny = -ny; }
+    const s = (V.depth(mx, my, zm) - V.depth(mx + nx, my + ny, zm)) * L; if (s > bs) { bs = s; best = [[A[0], A[1]], [B[0], B[1]]]; } }
+  return best; }
+function annCallsSVG(a, V, sc, ox, oy, o) {
+  const { fs: fs0, c, lw, F, FONT, bgL, cL, HIT, tx, midX } = o; const fs = +a.callSize > 0 ? +a.callSize : fs0; const lh = fs * 1.25; let g = '';
+  if (!S._pubRect) S._callTxt = {};
+  for (const cl of a.calls || []) {
+    const its = callItemsOf(cl); if (!its.length) continue; const lines = callText(a, cl, its); if (!S._pubRect) S._callTxt[cl.id] = lines; if (!lines.length) continue;
+    const eo = callOffOf(cl, its); const S2 = (p) => { const q = V.P(p[0] + eo[0], p[1] + eo[1], p[2] + eo[2]); return [q[0] * sc + ox, q[1] * sc + oy]; };
+    let big = its[0]; for (const i of its) if (callFootA(i) > callFootA(big)) big = i; const r0 = big.poly[0]; let bx = 0, by = 0; r0.forEach((p) => { bx += p[0]; by += p[1]; }); bx /= r0.length; by /= r0.length;
+    let z0 = Infinity, z1 = -Infinity, mnx = Infinity, mxx = -Infinity, mny = Infinity, mxy = -Infinity; for (const i of its) { z0 = Math.min(z0, i.z0); z1 = Math.max(z1, i.z1); for (const r of i.poly) for (const p of r) { mnx = Math.min(mnx, p[0]); mxx = Math.max(mxx, p[0]); mny = Math.min(mny, p[1]); mxy = Math.max(mxy, p[1]); } }
+    const st = cl.style || 'leader'; const off = cl.off ? [cl.off[0] * sc, cl.off[1] * sc] : null; ANN_AK = [cl.id, 'callout'];
+    const bold = (i) => a.callBold !== false && i === 0 && lines.length > 1; const wOf = (s, sz) => s.length * sz * 0.56;
+    const hitBox = (x0, y0, x1, y1, offW) => HIT({ t: 'call', id: cl.id, nm: `chamada "${lines[0]}"`, off: offW, x0, y0, x1, y1 });
+    if (st === 'face') {
+      const fe = cl.fe || callFace(V, big); const pm = cl.p || (fe ? [(fe[0][0] + fe[1][0]) / 2, (fe[0][1] + fe[1][1]) / 2, (big.z0 + big.z1) / 2] : null);
+      if (fe && pm) { let ux = fe[1][0] - fe[0][0], uy = fe[1][1] - fe[0][1]; const L = Math.hypot(ux, uy) || 1; ux /= L; uy /= L; const M = S2(pm); let e1 = S2([pm[0] + ux, pm[1] + uy, pm[2]]).map((v, i) => v - M[i]); const e2 = S2([pm[0], pm[1], pm[2] - 1]).map((v, i) => v - M[i]);
+        if (e1[0] < 0) e1 = [-e1[0], -e1[1]];
+        if (Math.hypot(...e1) > 0.15 * Math.hypot(...e2)) {
+          const h = Math.max(0.2, +cl.h || +a.callH || 2); const vert = (cl.or || a.callOr) === 'v'; const A1 = vert ? [-e2[0], -e2[1]] : e1, A2 = vert ? e1 : e2; const T = [M[0] + (off ? off[0] : 0), M[1] + (off ? off[1] : 0)];
+          const Lm = bgL(M[0], M[1]); const col = a.autoC !== false && Lm != null && Lm < 0.42 ? cL : c;
+          const mtx = `matrix(${[A1[0], A1[1], A2[0], A2[1], T[0], T[1]].map((v) => +v.toFixed(4)).join(' ')})`;
+          lines.forEach((s, i) => { const y = (i - (lines.length - 1) / 2) * h * 1.25 + h * 0.35; g += `<text${annAK()} x="0" y="${F(y)}" transform="${mtx}" text-anchor="middle" ${FONT} font-size="${F(h)}"${bold(i) ? ' font-weight="700"' : ''} fill="${col}">${esc(s)}</text>`; });
+          const w = Math.max(...lines.map((s) => wOf(s, h))) / 2, hh = lines.length * h * 0.65; const cs = [[-w, -hh], [w, -hh], [w, hh], [-w, hh]].map(([x, y]) => [T[0] + A1[0] * x + A2[0] * y, T[1] + A1[1] * x + A2[1] * y]);
+          hitBox(Math.min(...cs.map((p) => p[0])), Math.min(...cs.map((p) => p[1])), Math.max(...cs.map((p) => p[0])), Math.max(...cs.map((p) => p[1])), off ? [off[0] / sc, off[1] / sc] : [0, 0]);
+          continue; } }
+    }
+    if (st === 'over' || st === 'face') { const A = S2(cl.p || [(mnx + mxx) / 2, (mny + mxy) / 2, (z0 + z1) / 2]); const T = [A[0] + (off ? off[0] : 0), A[1] + (off ? off[1] : 0)];
+      lines.forEach((s, i) => { g += tx(T[0], T[1] + (i - (lines.length - 1) / 2) * lh + fs * 0.35, s, 'middle', false, bold(i), fs); });
+      const w = Math.max(...lines.map((s) => wOf(s, fs))); hitBox(T[0] - w / 2, T[1] - lines.length * lh / 2, T[0] + w / 2, T[1] + lines.length * lh / 2, off ? [off[0] / sc, off[1] / sc] : [0, 0]); continue; }
+    // com linha de chamada
+    const A = S2(cl.p || [bx, by, big.z1]); const sg0 = cl.side === 'l' ? -1 : cl.side === 'r' ? 1 : A[0] < midX ? -1 : 1; const op = off || [sg0 * fs * 5, -fs * 4]; const E = [A[0] + op[0], A[1] + op[1]]; const sg = Math.sign(op[0]) || sg0;
+    const Tq = [E[0] + sg * fs * 1.2, E[1]]; const dr = Math.max(1.3, fs * 0.18);
+    g += `<path${annAK()} d="M${F(A[0])} ${F(A[1])}L${F(E[0])} ${F(E[1])}L${F(Tq[0])} ${F(Tq[1])}" fill="none" stroke="${c}" stroke-width="${F(lw)}"/><circle${annAK()} cx="${F(A[0])}" cy="${F(A[1])}" r="${F(dr)}" fill="${c}"/>`;
+    const tX = Tq[0] + sg * fs * 0.35; lines.forEach((s, i) => { g += tx(tX, E[1] + (i - (lines.length - 1) / 2) * lh + fs * 0.35, s, sg > 0 ? 'start' : 'end', false, bold(i), fs); });
+    const w = Math.max(...lines.map((s) => wOf(s, fs))); hitBox(Math.min(E[0], tX - (sg < 0 ? w : 0)), E[1] - lines.length * lh / 2 - 2, Math.max(E[0], tX + (sg > 0 ? w : 0)), E[1] + lines.length * lh / 2 + 2, [op[0] / sc, op[1] / sc]);
+  }
+  ANN_AK = null; return g;
+}
+function callItemAt3D(p) { let best = null, ba = Infinity; for (const it of S.items) { if (it.kind !== 'prism' || it.lk.startsWith('map|') || !isVis(it.lk) || !scnVisible(it)) continue; if (p[2] < it.z0 - 0.05 || p[2] > it.z1 + 0.05) continue; const r = it.poly[0];
+    let on = inRing([p[0], p[1]], r); if (!on) for (let i = 0; i < r.length && !on; i++) { const A = r[i], B = r[(i + 1) % r.length]; const dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy || 1; const t = Math.max(0, Math.min(1, ((p[0] - A[0]) * dx + (p[1] - A[1]) * dy) / L2)); if (Math.hypot(A[0] + dx * t - p[0], A[1] + dy * t - p[1]) < 0.05) on = true; }
+    if (on) { const ar = callFootA(it); if (ar < ba) { ba = ar; best = it; } } } return best; }
+function callNew(a, ref, extra) { a.calls = a.calls || []; const c = { id: 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1e3), ref, style: a.callStyle || 'leader', or: a.callOr || 'h', txt: '', p: null, fe: null, off: null, ...extra }; a.calls.push(c); return c; }
+function callRefFor(a, it) { const e = S.view.exp; if (a.callByGrp !== false && e?.on) { const g = expGroupOf(e, it); if (g) return { t: 'grp', id: g.id }; } return { t: 'el', ids: [String(it.id)] }; }
+function callPlace(p) {
+  const a = annS(); const pk = S._pick; let it = null;
+  if (pk) { const px = Math.floor(p.x * pk.q), py = Math.floor(p.y * pk.q); if (px >= 0 && py >= 0 && px < pk.ZW && py < pk.ZH) { const fi = pk.idOp[py * pk.ZW + px]; const f = fi >= 0 ? pk.faces[fi] : null; if (f?.it) it = S.items.find((x) => String(x.id) === String(f.it.id)) || null; } }
+  const s = annSnapAt(p); const un = (q) => (q.eo ? q.p.map((v, i) => v - q.eo[i]) : q.p);
+  if (!it && s?.snap && s.k === 'vol') it = callItemAt3D(un(s));
+  if (!it) { toast('Clique sobre um volume.'); return; }
+  const ex = {}; const st = a.callStyle || 'leader';
+  if (s?.snap && s.k === 'vol') { const q = un(s); const own = callItemAt3D(q); if (own && String(own.id) === String(it.id)) { if (st === 'leader') ex.p = q.map((v) => +v.toFixed(3));
+      if (st === 'face' && s.edge && s.sP && Math.abs(s.sP[2] - s.sQ[2]) < 1e-3) { const o = s.eo || [0, 0, 0]; ex.fe = [[+(s.sP[0] - o[0]).toFixed(3), +(s.sP[1] - o[1]).toFixed(3)], [+(s.sQ[0] - o[0]).toFixed(3), +(s.sQ[1] - o[1]).toFixed(3)]]; ex.p = q.map((v) => +v.toFixed(3)); } } }
+  callNew(a, callRefFor(a, it), ex); annPlaceStop(); annCommit(true); toast('Chamada criada.');
+}
+function callsUI() {
+  const a = annS(); const box = document.getElementById('callList'); if (!box) return;
+  $('#callStyle').value = a.callStyle || 'leader'; $('#callOr').value = a.callOr || 'h'; $('#fCallOr').hidden = (a.callStyle || 'leader') !== 'face'; $('#callTpl').value = a.callTpl ?? '{uso}\n{pavs}'; $('#callByGrp').checked = a.callByGrp !== false; $('#callSize').value = a.callSize || 0; $('#callH').value = a.callH ?? 2; $('#callBold').checked = a.callBold !== false;
+  box.innerHTML = !(a.calls || []).length ? '<p class="hint">Nenhuma chamada.</p>' : a.calls.map((c, i) => { const its = callItemsOf(c); const auto = its.length ? callText(a, { ...c, txt: '' }, its).join(' · ') : '(elemento não está visível)'; const who = c.ref.t === 'grp' ? 'Grupo ' + ((S.view.exp?.groups || []).find((x) => x.id === c.ref.id)?.name || '?') : (its[0]?.name || its[0]?.usage || 'Elemento');
+    return `<div class="annset"><p class="hint">${esc(who)} — ${esc(auto)}</p>
+      <div class="field"><label for="callT${i}">Texto</label><div class="ctl"><textarea id="callT${i}" rows="2" data-callt="${i}" placeholder="padrão (campos: {uso} {pavs} …)">${esc(c.txt || '')}</textarea></div></div>
+      <div class="field"><label for="callS${i}">Estilo</label><div class="ctl"><select id="callS${i}" data-calls="${i}"><option value="leader"${c.style === 'leader' ? ' selected' : ''}>Com linha de chamada</option><option value="over"${c.style === 'over' ? ' selected' : ''}>Sem linha, sobre o elemento</option><option value="face"${c.style === 'face' ? ' selected' : ''}>Colada na fachada</option></select></div></div>
+      ${c.style === 'face' ? `<div class="field"><label for="callO${i}">Texto na fachada</label><div class="ctl"><select id="callO${i}" data-callo="${i}"><option value="h"${c.or !== 'v' ? ' selected' : ''}>Horizontal</option><option value="v"${c.or === 'v' ? ' selected' : ''}>Vertical</option></select></div></div><div class="field"><label for="callHH${i}">Altura do texto (m, vazio = padrão)</label><div class="ctl"><input type="number" id="callHH${i}" data-callh="${i}" min="0.2" step="0.1" value="${c.h || ''}"></div></div><div class="row"><button data-callfe="${i}">Usar a fachada mais visível</button></div>` : ''}
+      ${c.style === 'leader' ? `<div class="field"><label for="callSd${i}">Lado do texto</label><div class="ctl"><select id="callSd${i}" data-callsd="${i}"><option value="">Automático</option><option value="l"${c.side === 'l' ? ' selected' : ''}>Esquerda</option><option value="r"${c.side === 'r' ? ' selected' : ''}>Direita</option></select></div></div>` : ''}
+      <div class="row"><button data-callrs="${i}">Voltar à posição automática</button><button data-calldel="${i}" aria-label="Remover a chamada ${i + 1}">Remover</button></div></div>`; }).join('');
+}
+function callBind() {
+  const a = () => annS();
+  $('#callStyle').onchange = (e) => { a().callStyle = e.target.value; $('#fCallOr').hidden = e.target.value !== 'face'; persist(); };
+  $('#callOr').onchange = (e) => { a().callOr = e.target.value; persist(); };
+  $('#callTpl').onchange = (e) => { a().callTpl = e.target.value; annCommit(true); };
+  $('#callByGrp').onchange = (e) => { a().callByGrp = e.target.checked; persist(); };
+  $('#callSize').onchange = (e) => { a().callSize = Math.max(0, +e.target.value || 0); annCommit(false); };
+  $('#callH').onchange = (e) => { const v = +e.target.value; if (v > 0) { a().callH = v; annCommit(false); } };
+  $('#callBold').onchange = (e) => { a().callBold = e.target.checked; annCommit(false); };
+  $('#btnCallPick').onclick = () => annPlaceStart('call');
+  $('#btnCallSel').onclick = async () => { const ids = await annSelIds(); if (!ids.length) { toast('Selecione os elementos no Giraffe e clique de novo.'); return; } const A = a(); let n = 0; const set = new Set(ids);
+    for (const it of S.items) if (it.kind === 'prism' && set.has(String(it.id))) { callNew(A, { t: 'el', ids: [String(it.id)] }); n++; } if (!n) { toast('Nenhum volume na seleção.'); return; } A.on = true; toast(`${n} chamada(s) criada(s).`); annCommit(true); };
+  $('#btnCallGrp').onclick = () => { const E = S.view.exp; if (!E?.groups?.length) { toast('Crie grupos na aba Explodir.'); return; } const A = a(); const have = new Set((A.calls || []).filter((c) => c.ref.t === 'grp').map((c) => c.ref.id)); let n = 0;
+    for (const g of E.groups) if (!have.has(g.id)) { callNew(A, { t: 'grp', id: g.id }); n++; } A.on = true; toast(n ? `${n} chamada(s) criada(s).` : 'Todos os grupos já têm chamada.'); annCommit(true); };
+  $('#callList').onchange = (e) => { const t = e.target; const A = a(); const d = t.dataset; const i = +(d.callt ?? d.calls ?? d.callo ?? d.callh ?? d.callsd); const c = A.calls?.[i]; if (!c) return;
+    if (d.callt != null) { c.txt = t.value; annCommit(false); callsUI(); return; } if (d.calls != null) { c.style = t.value; c.off = null; } else if (d.callo != null) c.or = t.value; else if (d.callh != null) c.h = +t.value > 0 ? +t.value : null; else c.side = t.value || null;
+    annCommit(false); callsUI(); };
+  $('#callList').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const A = a(); const d = b.dataset; const i = +(d.callrs ?? d.calldel ?? d.callfe); const c = A.calls?.[i]; if (!c) return;
+    if (d.calldel != null) A.calls.splice(i, 1); else if (d.callrs != null) { c.off = null; } else { c.fe = null; c.p = null; } annCommit(false); callsUI(); };
+}
 function annSyncUI() {
   const a = annS(); const V = makeView(S.view);
   $('#annOn').checked = !!a.on; $('#annBox').hidden = !a.on;
@@ -1960,7 +2196,7 @@ function annSyncUI() {
   const cats = new Map(); for (const i of S.items) if (i.kind === 'prism' && annMain(i)) { const c = annCat(i.usage); if (!cats.has(c.full)) cats.set(c.full, c); }
   $('#annSig').innerHTML = [...cats.values()].sort((p, q) => p.full.localeCompare(q.full)).map((c, i) => `<div class="field"><label for="annSg${i}">${esc(c.full)}</label><div class="ctl"><input type="text" id="annSg${i}" data-annsig="${esc(c.full)}" value="${esc(a.sig?.[c.full] ?? '')}" placeholder="${esc(c.sig)}"></div></div>`).join('');
   if (a.useMode === 'custom') $('#annSigDet').open = true;
-  annListUI(true); annMarksUI(); annAdjUI(); annPlaceMsg(true);
+  annListUI(true); annMarksUI(); annAdjUI(); callsUI(); annPlaceMsg(true);
 }
 S._annSel = new Set(); let annListSig = '';
 function annCurSet() { const L = S._annLast || []; const a = S.view.ann || {}; return L.find((s) => s.id === a._pick) || L[0] || null; }
@@ -2583,6 +2819,7 @@ function fitBox(V, R) {
   if (!T) T = robustItemsBox();
   if (T) {
     let zmax = 0; for (const it of S.items) if (it.kind === 'prism' && bbHit(itemBBox(it), T)) zmax = Math.max(zmax, it.z1);
+    if (S.view.exp?.on) zmax += Math.max(0, ...(S.view.exp.groups || []).filter((g) => g.on !== false).map((g) => +g.dz || 0));
     const r = rectPoly(T)[0].slice(0, 4); bboxOf(r.map((p) => V.P(p[0], p[1], 0)), b); if (zmax > 0) bboxOf(r.map((p) => V.P(p[0], p[1], zmax)), b);
   }
   if (!isFinite(b.minx) && S.raster) { const m = rasterMatrix(V, 0); bboxOf([[0, 0], [S.raster.W, 0], [S.raster.W, S.raster.H], [0, S.raster.H]].map(([u, v]) => [m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]]), b); }
@@ -2652,6 +2889,7 @@ function render(fast = false) {
 
   let items = allItems().filter((it) => isVis(it.lk) && scnVisible(it)); const preArea = items;
   items = applyArea(items, R);
+  items = expApply(items);
   const VC = vcutPlane(); let vcSegs = []; if (VC) { const r = vcutItems(items, VC); items = r.items; vcSegs = r.segs; }
   const RRing = R ? (VC ? clipCvx(ccwRing(areaRing(R)), VC.hp) : areaRing(R)) : VC ? VC.hp : null; // área do modelo já cortada pelo plano
   const cutH = S.view.cutOn && isFinite(+S.view.cutH) ? +S.view.cutH : null; if (cutH != null) items = cutItems(items, cutH);
@@ -2745,6 +2983,7 @@ function render(fast = false) {
     }
   });
 
+  if (S.view.exp?.on) { try { lineOps.push(...expProjOps(items, V)); } catch (e) { log('Projeção: ' + e.message, true); } }
   const prismsOrig = items.filter((i) => i.kind === 'prism'); if (st.olap !== false) { try { items = resolveOverlaps(items); } catch (e) { log('Sobreposições: ' + e.message, true); } } else S._olapN = 0;
   const prismsAll = items.filter((i) => i.kind === 'prism');
   const meshAll = items.filter((i) => i.kind === 'mesh'); const flatHi = flats.filter((i) => (i.z || 0) > 0.05);
@@ -2815,7 +3054,7 @@ function render(fast = false) {
       const ct = it.cutTop ? (st.cut || {}) : null; const topFill = ct && ct.mode === 'custom' ? (ct.color || '#1B1B1B') : fill;
       const extra2 = ct && ct.hatch && ct.hatch !== 'none' ? [...(extra || []), { t: 'poly', g, rings: top, fill: `url(#kvhatch-${ct.hatch})`, fop: 1, stroke: 'none', sw: 0, noMerge: true }] : extra;
       if (ct) cutUsed = true;
-      topF = addFace(top, { t: 'poly', g, rings: top, fill: topFill, fop: L.fillOp, ...faceStroke(L, topFill, opaque) }, extra2); topF.opaque = opaque; topF.gid = gid; topF.pl = [0, 0, 1, it.z1]; topF.shk = pIdx + ':t'; topF.shz = it.z1; topF.shFill = topFill;
+      topF = addFace(top, { t: 'poly', g, rings: top, fill: topFill, fop: L.fillOp, ...faceStroke(L, topFill, opaque) }, extra2); topF.opaque = opaque; topF.gid = gid; topF.it = it; topF.pl = [0, 0, 1, it.z1]; topF.shk = pIdx + ':t'; topF.shz = it.z1; topF.shFill = topFill;
     }
     // arestas (desenhadas uma vez só, depois das faces, só onde visíveis)
     if (!fast) {
@@ -3159,7 +3398,8 @@ function render(fast = false) {
   let annG = ''; if (S.view.ann?.on && !V.plan) { try { ANN_AK = null; const hexL = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '').trim()); if (!m) return null; const v = parseInt(m[1], 16); const ch = [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((u) => { u /= 255; return u <= 0.03928 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4; }); return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]; };
       const bgBase = S.style.bgT ? null : hexL(S.style.bg);
       const bgLum = (x, y) => { if (!idOp) return bgBase; const px = Math.floor(x * q), py = Math.floor(y * q); if (px < 0 || py < 0 || px >= ZW || py >= ZH) return bgBase; const fi = idOp[py * ZW + px]; if (fi < 0) return bgBase; const f = faces[fi]; const fl = f?.op?.fill; const L = hexL(fl) ?? hexL(f?.op?.base) ?? hexL(f?.op?.stroke); if (L == null) return bgBase; const op = f.op.fop ?? 1; return bgBase == null ? L : L * op + bgBase * (1 - op); };
-      annG = annBuild({ V, sc, ox, oy, prisms: prismsOrig, safeId, bgLum }); if (!S._pubRect) annCollectSnap(V, sc, ox, oy, prismsAll, typeof tcProfile !== 'undefined' ? tcProfile : null, items, zOp ? (x, y, z) => { const s = V.P(x, y, z); const px = Math.floor((s[0] * sc + ox) * q), py = Math.floor((s[1] * sc + oy) * q); const d = V.depth(x, y, z); const R = Math.max(1, Math.round(1.5 * q)); for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const X = px + i, Y = py + j; if (X < 0 || Y < 0 || X >= ZW || Y >= ZH) return true; if (zOp[Y * ZW + X] >= d - 0.3) return true; } return false; } : null); } catch (e) { log('Cotas: ' + e.message, true); } } else if (!S._pubRect) { S._annLast = []; S._annInfo = ''; }
+      if (!S._pubRect) S._pick = idOp ? { idOp, ZW, ZH, q, faces } : null;
+      annG = annBuild({ V, sc, ox, oy, prisms: prismsOrig.map((it) => { const m = EXPOFF.get(it); if (!m) { ANN_EO.delete(it); return it; } const o = m.orig; ANN_EO.set(o, m.o); return o; }), safeId, bgLum }); if (!S._pubRect) annCollectSnap(V, sc, ox, oy, prismsAll, typeof tcProfile !== 'undefined' ? tcProfile : null, items, zOp ? (x, y, z) => { const s = V.P(x, y, z); const px = Math.floor((s[0] * sc + ox) * q), py = Math.floor((s[1] * sc + oy) * q); const d = V.depth(x, y, z); const R = Math.max(1, Math.round(1.5 * q)); for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const X = px + i, Y = py + j; if (X < 0 || Y < 0 || X >= ZW || Y >= ZH) return true; if (zOp[Y * ZW + X] >= d - 0.3) return true; } return false; } : null); } catch (e) { log('Cotas: ' + e.message, true); } } else if (!S._pubRect) { S._annLast = []; S._annInfo = ''; }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${defs.join('')}</defs>${bgRect}${out}${annG}${north}</svg>`;
   S.lastSVG = svg; if (!fast && !S._pubRect && typeof schedulePublish === 'function') schedulePublish();
   if (S._pubRect) return; // publicação: desenha fora da tela, sem trocar a vista mostrada
@@ -4395,7 +4635,7 @@ function syncUI() {
     const VC = has ? vcutPlane() : null; const ck = has ? vcCheck(c) : null; $('#vcInfo').textContent = !has ? 'Nenhuma linha de corte nesta vista.' : VC ? `Linha de ${VC.len.toFixed(1)} m; olhando para ${['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(((Math.atan2(VC.nx, VC.ny) / D2R + 360) % 360) / 45) % 8]}${c.off ? `, deslocada ${(+c.off).toFixed(1)} m` : ''}.${ck && ck.crosses === false ? ` Passa fora da área do modelo (a ${ck.dist.toFixed(0)} m do centro): o terreno e o perfil aparecem ao longo da linha, mas o modelo não é cortado.` : ck && ck.crosses ? ' Atravessa a área do modelo.' : ''}` : 'Corte desligado.';
     const tc = st.tcut || {}; $('#tcOn').checked = tc.on !== false; $('#tcPreset').value = ''; $('#tcLineOn').checked = tc.lineOn !== false; $('#tcSrc').value = tc.src === 'patch' ? 'patch' : 'base'; $('#tcLineW').disabled = $('#tcLine').disabled = tc.lineOn === false; $('#tpOn').checked = tc.prof !== false; $('#tpW').value = String(tc.profW ?? 1.2); $('#tpC').value = tc.profC || '#E53935'; $('#tpD').value = tc.profD || 'dash'; $('#tcColor').value = tc.color || '#C8B89A'; $('#tcHatch').value = tc.hatch || 'dots'; $('#tcHatchC').value = tc.hatchColor || '#7A6247'; $('#tcSpacing').value = $('#tcSpacingN').value = String(tc.spacing ?? 6); $('#tcDepth').value = $('#tcDepthN').value = String(tc.depth ?? 3); $('#tcLineW').value = String(tc.lineW ?? 1.4); $('#tcLine').value = tc.line || '#3E2F1E'; }
   $('#terrDz').value = $('#terrDzN').value = String(+(st.terrDz || 0));
-  $('#cutOn').checked = !!v.cutOn; $('#fCutH').hidden = !v.cutOn; annSyncUI();
+  $('#cutOn').checked = !!v.cutOn; $('#fCutH').hidden = !v.cutOn; annSyncUI(); expSyncUI();
   const ct = st.cut || {}; $('#cutMode').value = ct.mode || 'element'; $('#cutColor').value = ct.color || '#1B1B1B'; $('#cutHatch').value = ct.hatch || 'none'; $('#cutHatchC').value = ct.hatchColor || '#1B1B1B'; $('#cutLineW').value = ct.lineW ?? ''; $('#cutLineC').value = ct.lineC || st.northC1 || '#1B1B1B';
   const al = st.areaLine || {}; $('#cutAll').checked = S.area.cutAll !== false; $('#areaOnMap').checked = S.area.onMap !== false; $('#areaLineOn').checked = !!al.on; $('#fAreaLine').hidden = !al.on; $('#areaLineC').value = al.color || '#1B1B1B'; $('#areaLineW').value = al.w ?? 1.2; $('#areaLineD').value = al.dash || 'dash';
   $('#cropOn').checked = c.on; $('#cropRatio').value = c.ratio; $('#cropShowOut').checked = c.showOut; $('#fCropCustom').hidden = c.ratio !== 'custom'; $('#cropCW').value = c.cw; $('#cropCH').value = c.ch;
@@ -4484,7 +4724,7 @@ function wireUI() {
   { const tcS = () => (S.style.tcut = S.style.tcut || { on: true, color: '#C8B89A', hatch: 'dots', hatchColor: '#7A6247', spacing: 6, depth: 3, line: '#3E2F1E', lineW: 1.4 });
     $('#vcOn').onchange = (e) => { const c = vcS(); if (e.target.checked && !(c.aLL && c.bLL)) { e.target.checked = false; toast('Desenhe a linha de corte no mapa ou use "Linha pela vista atual".'); return; } c.on = e.target.checked; syncUI(); render(); persist(); };
     $('#btnVcTerr').onclick = async () => { toast('Baixando o relevo para toda a linha…'); await captureTerrain(); buildTerrItems(true); VCP.key = null; render(); toast('Relevo atualizado.'); };
-    $('#btnVcDraw').onclick = drawVcut; $('#btnVcPick').onclick = pickVcutLine; annBind();
+    $('#btnVcDraw').onclick = drawVcut; $('#btnVcPick').onclick = pickVcutLine; annBind(); expBind(); callBind();
     const TC_PRESETS = { terra: { color: '#C8B89A', hatch: 'dots', hatchColor: '#7A6247', line: '#3E2F1E', lineW: 1.4 }, cinza: { color: '#D9D9D9', hatch: 'none', line: '#5A5A5A', lineW: 1.2 }, branco: { color: '#FFFFFF', hatch: 'diag', hatchColor: '#8A8A8A', spacing: 5, line: '#1B1B1B', lineW: 1.4 }, preto: { color: '#1B1B1B', hatch: 'none', line: '#1B1B1B', lineW: 1.4 }, concreto: { color: '#BDBDBD', hatch: 'cross', hatchColor: '#7A7A7A', spacing: 6, line: '#3A3A3A', lineW: 1.2 } };
     $('#tcPreset').onchange = (e) => { const p = TC_PRESETS[e.target.value]; if (!p) return; Object.assign(tcS(), p); syncUI(); render(); persist(); }; $('#btnVcView').onclick = vcutFromView; $('#btnVcLook').onclick = vcutLook;
     $('#btnVcFlip').onclick = () => { const c = vcS(); c.flip = !c.flip; syncUI(); render(); persist(); if (c.cid && c.onMap !== false) putVcutOnMap(); };
