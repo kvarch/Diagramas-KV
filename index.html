@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V87</title>
+<title>KV Axonometria — Beta V88</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -617,14 +617,17 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V87 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V88 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V87 */
+/* KV Axonometria — Beta V88 */
+/* V88: Escala nas vistas publicadas — o SVG leva data-kv-upm (unidades do SVG por metro), data-kv-proj
+   (planta | elevacao | axonometria | perspectiva) e data-kv-scale (exata | aproximada | sem); a entrada da vista também leva "scale".
+   V87 (anterior): */
 /* V87: Volumes sobrepostos na modelagem — antes de desenhar, o volume menor é recortado pelo maior (planta e altura),
    eliminando faces e pavimentos que apareciam por cima de outro volume; linhas de piso continuam alinhadas ao original.
    Opção em Estilo › Linhas e faces. V86 (anterior): */
@@ -837,7 +840,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V87';
+const VERSION = 'V88';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -3887,7 +3890,8 @@ async function pubUpload(name, obj) {
 function renderVersionSVG(i) {
   const cur = S.av; setActive(i); const c = S.cropUI.on && S.cropUI.rect ? S.cropUI.rect : { x: 0, y: 0, w: S.W, h: S.H }; const r = { x: +c.x.toFixed(2), y: +c.y.toFixed(2), w: +c.w.toFixed(2), h: +c.h.toFixed(2) };
   S._pubRect = r; S._hiQ = true; let o = null;
-  try { render(false); if (S.lastSVG) o = { shPending: !!S._shPend, svg: S.lastSVG.replace(/^<svg[^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" data-generator="KV Axonometria Beta ${VERSION}" viewBox="${r.x} ${r.y} ${r.w} ${r.h}" width="${Math.round(r.w)}" height="${Math.round(r.h)}">`), w: r.w, h: r.h, upm: S.fit ? S.fit.s0 * S.view.zoom : null, view: { az: S.view.az, el: S.view.el, proj: S.view.proj, preset: S.view.preset } }; }
+  try { render(false); const upm = S.fit ? S.fit.s0 * S.view.zoom : null; const Vw = makeView(S.view); const kind = Vw.plan ? 'planta' : Vw.elev ? 'elevacao' : S.view.proj === 'ortho' ? 'axonometria' : 'perspectiva'; const exact = kind === 'planta' || kind === 'elevacao' ? 'exata' : kind === 'axonometria' ? 'aproximada' : 'sem';
+    if (S.lastSVG) o = { shPending: !!S._shPend, svg: S.lastSVG.replace(/^<svg[^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" data-generator="KV Axonometria Beta ${VERSION}" data-kv-upm="${upm ? +upm.toFixed(6) : ''}" data-kv-proj="${kind}" data-kv-scale="${exact}" viewBox="${r.x} ${r.y} ${r.w} ${r.h}" width="${Math.round(r.w)}" height="${Math.round(r.h)}">`), w: r.w, h: r.h, upm, scale: { upm, kind, exact }, view: { az: S.view.az, el: S.view.el, proj: S.view.proj, preset: S.view.preset } }; }
   finally { S._pubRect = null; S._hiQ = false; setActive(cur); }
   return o;
 }
@@ -3935,7 +3939,7 @@ async function publishAll(force, manual) {
       if (!force && pubHash[x.v.id] === x.h && index.views.some((q) => q.id === x.v.id)) continue;
       setPubStatus(`Publicando “${x.v.name}”…`);
       const rev = Date.now().toString(36) + '-' + SESSION;
-      const data = { fmt: 1, app: 'KV Axonometria', version: VERSION, projectId: projId(), id: x.v.id, name: x.v.name, rev, hash: x.h, savedAt: Date.now(), savedBy: me, w: x.o.w, h: x.o.h, upm: x.o.upm, view: x.o.view, svg: x.o.svg };
+      const data = { fmt: 1, app: 'KV Axonometria', version: VERSION, projectId: projId(), id: x.v.id, name: x.v.name, rev, hash: x.h, savedAt: Date.now(), savedBy: me, w: x.o.w, h: x.o.h, upm: x.o.upm, scale: x.o.scale, view: x.o.view, svg: x.o.svg };
       await pubUpload(pubAttName(x.v.id), data); pubHash[x.v.id] = x.h; n++; await sleep(20);
       const e = { id: x.v.id, name: x.v.name, rev, hash: x.h, sig: x.sig, shPending: x.shPending || undefined, savedAt: data.savedAt, savedBy: me, w: x.o.w, h: x.o.h, att: pubAttName(x.v.id) };
       const k = index.views.findIndex((q) => q.id === x.v.id); if (k >= 0) index.views[k] = e; else index.views.push(e);
