@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V92</title>
+<title>KV Axonometria — Beta V93</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -622,14 +622,17 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V92 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V93 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V92 */
+/* KV Axonometria — Beta V93 */
+/* V93: Encaixe das cotas só em vértices e arestas visíveis (testados no buffer de profundidade do desenho); ocultos são
+   ignorados, inclusive no meio de arestas parcialmente escondidas.
+   V92 (anterior): */
 /* V92: Desfazer não volta para antes de vistas recebidas do projeto (o histórico recomeça a cada recebimento/junção);
    desfazer que remove vistas avisa e guarda cópia de segurança antes.
    V91 (anterior): */
@@ -858,7 +861,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V92';
+const VERSION = 'V93';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1840,22 +1843,22 @@ function annMarksSVG(a, V, sc, ox, oy, ln, tx, tick, c, lw, fs, dec, lvSym, refF
   }
   ANN_AK = null; return g;
 }
-function annCollectSnap(V, sc, ox, oy, prisms, tcProfile, others) { // candidatos a encaixe (coordenadas da tela + ponto 3D)
-  const pts = []; const segs = []; const S2 = (x, y, z) => { const q = V.P(x, y, z); return [q[0] * sc + ox, q[1] * sc + oy]; };
-  const sp = (x, y, z, k) => { const q = S2(x, y, z); pts.push({ x: q[0], y: q[1], p: [x, y, z], k }); };
+function annCollectSnap(V, sc, ox, oy, prisms, tcProfile, others, vis) { // candidatos a encaixe (coordenadas da tela + ponto 3D)
+  vis = vis || (() => true); const pts = []; const segs = []; const S2 = (x, y, z) => { const q = V.P(x, y, z); return [q[0] * sc + ox, q[1] * sc + oy]; };
+  const sp = (x, y, z, k) => { if (!vis(x, y, z)) return; const q = S2(x, y, z); pts.push({ x: q[0], y: q[1], p: [x, y, z], k }); };
   const sg = (P, Q, k) => { if (segs.length > 60000) return; const a = S2(P[0], P[1], P[2]), b = S2(Q[0], Q[1], Q[2]); if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 2) return; segs.push({ a, b, P, Q, k }); };
   for (const it of prisms) { if (pts.length > 60000) break; const zs = [it.z0, it.z1]; const fb = it.fb ?? it.z0; if (it.fstep > 0 && it.lv < 150) for (let k = 1; k <= it.lv; k++) { const z = fb + k * it.fstep; if (z > it.z0 + 1e-3 && z < it.z1 - 1e-3) zs.push(z); }
     for (const r of it.poly) for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; for (const z of zs) { sp(p[0], p[1], z, 'vol'); sg([p[0], p[1], z], [q[0], q[1], z], 'vol'); } sg([p[0], p[1], it.z0], [p[0], p[1], it.z1], 'vol'); } }
   for (const it of others || []) { if (it.kind !== 'mesh' || it.lk?.startsWith('map|') || !it.faces) continue; for (const f of it.faces) { if (pts.length > 80000) break; for (let i = 0; i < f.length; i++) { const p = f[i], q = f[(i + 1) % f.length]; sp(p[0], p[1], p[2], 'vol'); sg(p, q, 'vol'); } } }
   for (const [P, Q] of tcProfile || []) { sg(P, Q, 'terr'); sp(P[0], P[1], P[2], 'terr'); }
-  S._annSnap = { pts, segs, sc, ox, oy, rx: V.rx, ry: V.ry, elev: V.elev };
+  S._annSnap = { pts, segs, sc, ox, oy, rx: V.rx, ry: V.ry, elev: V.elev, vis };
 }
 function annSnapAt(p) {
   const Sn = S._annSnap; if (!Sn) return null; const tol = 12 * pxUnit(); let best = null, bd = tol;
   for (const c of Sn.pts) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bd) { bd = d; best = { x: c.x, y: c.y, p: c.p, k: c.k, snap: true }; } }
   if (best) return best;
   for (const s of Sn.segs) { const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1]; const L2 = dx * dx + dy * dy; if (!L2) continue; const t = Math.max(0, Math.min(1, ((p.x - s.a[0]) * dx + (p.y - s.a[1]) * dy) / L2)); const x = s.a[0] + dx * t, y = s.a[1] + dy * t; const d = Math.hypot(x - p.x, y - p.y);
-    if (d < bd) { bd = d; best = { x, y, p: s.P.map((v, i) => v + (s.Q[i] - v) * t), k: s.k || 'terr', snap: true, edge: true }; } }
+    if (d < bd) { const P3 = s.P.map((v, i) => v + (s.Q[i] - v) * t); if (Sn.vis && !Sn.vis(P3[0], P3[1], P3[2])) continue; bd = d; best = { x, y, p: P3, k: s.k || 'terr', snap: true, edge: true }; } }
   if (best) return best;
   if (!Sn.elev) return null; // em axonometria o ponto livre não tem profundidade: só com encaixe
   const X = (p.x - Sn.ox) / Sn.sc, z = -(p.y - Sn.oy) / Sn.sc; return { x: p.x, y: p.y, p: [X * Sn.rx, X * Sn.ry, z], k: 'free', snap: false };
@@ -3156,7 +3159,7 @@ function render(fast = false) {
   let annG = ''; if (S.view.ann?.on && !V.plan) { try { ANN_AK = null; const hexL = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '').trim()); if (!m) return null; const v = parseInt(m[1], 16); const ch = [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((u) => { u /= 255; return u <= 0.03928 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4; }); return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]; };
       const bgBase = S.style.bgT ? null : hexL(S.style.bg);
       const bgLum = (x, y) => { if (!idOp) return bgBase; const px = Math.floor(x * q), py = Math.floor(y * q); if (px < 0 || py < 0 || px >= ZW || py >= ZH) return bgBase; const fi = idOp[py * ZW + px]; if (fi < 0) return bgBase; const f = faces[fi]; const fl = f?.op?.fill; const L = hexL(fl) ?? hexL(f?.op?.base) ?? hexL(f?.op?.stroke); if (L == null) return bgBase; const op = f.op.fop ?? 1; return bgBase == null ? L : L * op + bgBase * (1 - op); };
-      annG = annBuild({ V, sc, ox, oy, prisms: prismsOrig, safeId, bgLum }); if (!S._pubRect) annCollectSnap(V, sc, ox, oy, prismsAll, typeof tcProfile !== 'undefined' ? tcProfile : null, items); } catch (e) { log('Cotas: ' + e.message, true); } } else if (!S._pubRect) { S._annLast = []; S._annInfo = ''; }
+      annG = annBuild({ V, sc, ox, oy, prisms: prismsOrig, safeId, bgLum }); if (!S._pubRect) annCollectSnap(V, sc, ox, oy, prismsAll, typeof tcProfile !== 'undefined' ? tcProfile : null, items, zOp ? (x, y, z) => { const s = V.P(x, y, z); const px = Math.floor((s[0] * sc + ox) * q), py = Math.floor((s[1] * sc + oy) * q); const d = V.depth(x, y, z); const R = Math.max(1, Math.round(1.5 * q)); for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const X = px + i, Y = py + j; if (X < 0 || Y < 0 || X >= ZW || Y >= ZH) return true; if (zOp[Y * ZW + X] >= d - 0.3) return true; } return false; } : null); } catch (e) { log('Cotas: ' + e.message, true); } } else if (!S._pubRect) { S._annLast = []; S._annInfo = ''; }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${defs.join('')}</defs>${bgRect}${out}${annG}${north}</svg>`;
   S.lastSVG = svg; if (!fast && !S._pubRect && typeof schedulePublish === 'function') schedulePublish();
   if (S._pubRect) return; // publicação: desenha fora da tela, sem trocar a vista mostrada
