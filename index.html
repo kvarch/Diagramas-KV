@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V85</title>
+<title>KV Axonometria — Beta V87</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -404,6 +404,7 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
 
     <div class="grp" role="heading" aria-level="2">Desenho</div>
     <h2>Linhas e faces</h2>
+    <label class="check"><input type="checkbox" id="olapOn" checked>Resolver volumes sobrepostos (o menor é recortado pelo maior)</label>
     <label class="check"><input type="checkbox" id="perfilOn" checked>Perfil padrão — desligado, os layers que seguem o padrão ficam sem perfil (os personalizados mantêm o seu)</label>
     <div class="field"><label for="contourW">Perfil padrão</label><div class="ctl"><input type="range" id="contourW" min="0" max="6" step="0.1"><input type="number" id="contourWN" min="0" max="12" step="0.1" aria-label="Espessura do perfil"></div></div>
     <label class="check"><input type="checkbox" id="perfilGroup" checked>Perfil só no contorno do conjunto (varandas e volumes encostados não recebem perfil)</label>
@@ -616,14 +617,19 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V85 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V87 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V85 */
+/* KV Axonometria — Beta V87 */
+/* V87: Volumes sobrepostos na modelagem — antes de desenhar, o volume menor é recortado pelo maior (planta e altura),
+   eliminando faces e pavimentos que apareciam por cima de outro volume; linhas de piso continuam alinhadas ao original.
+   Opção em Estilo › Linhas e faces. V86 (anterior): */
+/* V86: Cota de nível no meio ancorada pela ponta do triângulo no eixo do edifício (cadeia/total à esquerda, textos à direita).
+   V85 (anterior): */
 /* V85: Relevo baixado de novo sozinho quando a linha de corte (desenhada, escolhida, deslocada ou de outra vista) passa
    do relevo já baixado; texto do perfil sempre visível na seção Corte vertical (com o motivo quando falta relevo).
    V84 (anterior): */
@@ -831,7 +837,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V85';
+const VERSION = 'V87';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1683,8 +1689,12 @@ function annBuild(o) {
       if (P('chain') === 'mid') it.push(['chain', fs * 0.9 + 3]); if (P('total') === 'mid') it.push(['total', fs * 0.9 + 3]); if (P('lvl') === 'mid') it.push(['lvl', Math.max(fs * 0.8 + fs * 0.56 * 7 + 6, 1)]);
       const dimsMid = it.length > 0;
       if (pn === 'mid' && pn === pu) it.push(['lab', twMax('jT')]); else { if (pn === 'mid') it.push(['num', twMax('nT')]); if (pu === 'mid') it.push(['name', twMax('uT')]); }
-      const W = it.reduce((s, q) => s + q[1], 0) + gm * Math.max(0, it.length - 1); let x = cx - W / 2;
-      for (const [k, w] of it) { if (k === 'chain' || k === 'total') XS[k] = x + fs * 0.9; else if (k === 'lvl') XS.lvl = x + fs * 0.8; else MID[k] = { x, anc: 'start' }; x += w + gm; }
+      const li = it.findIndex((q) => q[0] === 'lvl');
+      if (li >= 0) { // a ponta do triângulo fica no eixo; o resto se arruma dos dois lados
+        XS.lvl = cx; let x = cx - fs * 0.8 - gm; for (const [k, w] of it.slice(0, li).reverse()) { x -= w; if (k === 'chain' || k === 'total') XS[k] = x + fs * 0.9; else MID[k] = { x, anc: 'start' }; x -= gm; }
+        x = cx + it[li][1] - fs * 0.8 + gm; for (const [k, w] of it.slice(li + 1)) { if (k === 'chain' || k === 'total') XS[k] = x + fs * 0.9; else MID[k] = { x, anc: 'start' }; x += w + gm; } }
+      else { const W = it.reduce((s, q) => s + q[1], 0) + gm * Math.max(0, it.length - 1); let x = cx - W / 2;
+        for (const [k, w] of it) { if (k === 'chain' || k === 'total') XS[k] = x + fs * 0.9; else MID[k] = { x, anc: 'start' }; x += w + gm; } }
       if (!dimsMid && it.length === 1) MID[it[0][0]] = { x: cx, anc: 'middle' };
       if (!dimsMid && it.length === 2) { /* nº e nome separados no meio: um de cada lado do eixo */ MID[it[0][0]] = { x: cx - gm / 2, anc: 'end' }; MID[it[1][0]] = { x: cx + gm / 2, anc: 'start' }; } }
     for (const el of ['chain', 'total', 'lvl']) if (XS[el] != null) XS[el] += DX(el);
@@ -1746,8 +1756,9 @@ function annPreviewSVG(a) {
   for (const sd of ['left', 'right']) { const sg = sd === 'right' ? 1 : -1; let x = (sd === 'right' ? R : L) + sg * 8; const used = []; for (const el of ['chain', 'total', 'lvl']) if (pos[el] === sd) { XS[el] = x; used.push(el); x += sg * (el === 'lvl' ? 34 : 10); } SD[sd] = { sg, used, txt: x + (used.length && used[used.length - 1] !== 'lvl' ? sg * 2 : 0) }; }
   const MIDp = {}; { const it = []; if (pos.chain === 'mid') it.push(['chain', 9]); if (pos.total === 'mid') it.push(['total', 9]); if (pos.lvl === 'mid') it.push(['lvl', 30]); const dm = it.length > 0;
     const joined = pos.num !== 'off' && pos.num === pos.name; if (joined && pos.num === 'mid') it.push(['num', 40]); else { if (pos.num === 'mid') it.push(['num', 14]); if (pos.name === 'mid') it.push(['name', 16]); }
-    const W = it.reduce((s, q) => s + q[1], 0) + 4 * Math.max(0, it.length - 1); let x = cx - W / 2;
-    for (const [k, w] of it) { if (k === 'chain' || k === 'total') XS[k] = x + 7; else if (k === 'lvl') XS.lvl = x + 5; else MIDp[k] = { x, anc: 'start' }; x += w + 4; }
+    const li = it.findIndex((q) => q[0] === 'lvl');
+    if (li >= 0) { XS.lvl = cx; let x = cx - 5 - 4; for (const [k, w] of it.slice(0, li).reverse()) { x -= w; if (k === 'chain' || k === 'total') XS[k] = x + 7; else MIDp[k] = { x, anc: 'start' }; x -= 4; } x = cx + 30 - 5 + 4; for (const [k, w] of it.slice(li + 1)) { if (k === 'chain' || k === 'total') XS[k] = x + 7; else MIDp[k] = { x, anc: 'start' }; x += w + 4; } }
+    else { const W = it.reduce((s, q) => s + q[1], 0) + 4 * Math.max(0, it.length - 1); let x = cx - W / 2; for (const [k, w] of it) { if (k === 'chain' || k === 'total') XS[k] = x + 7; else MIDp[k] = { x, anc: 'start' }; x += w + 4; } }
     if (!dm && it.length === 1) MIDp[it[0][0]] = { x: cx, anc: 'middle' }; if (!dm && it.length === 2) { MIDp[it[0][0]] = { x: cx - 2, anc: 'end' }; MIDp[it[1][0]] = { x: cx + 2, anc: 'start' }; } }
   const grp = (el, inner, hit) => { const name = el === 'numname' ? 'Nº e nome do pavimento' : ANN_EL.find((e) => e[0] === el)[1]; const p = ANN_POS.find((q) => q[0] === pos[el === 'numname' ? 'num' : el])[1]; return `<g class="pv${pos[el === 'numname' ? 'num' : el] === 'off' ? ' off' : ''}" data-annpv="${el}" role="button" tabindex="0" aria-label="${name}: ${p}. Clique para mudar a posição."><title>${name}: ${p}</title>${hit}${inner}</g>`; };
   const ghost = (el, defX) => (pos[el] === 'off' ? defX : null);
@@ -2554,6 +2565,37 @@ function robustItemsBox() {
   return { minx: x0 - pad, miny: y0 - pad, maxx: x1 + pad, maxy: y1 + pad };
 }
 
+
+/* ---- V87: volumes sobrepostos — o menor é recortado pelo maior ---- */
+const OLC = { key: '', out: null, n: 0 };
+function resolveOverlaps(items) {
+  const pc = PC(); if (!pc) return items; const P = [], rest = [];
+  for (const it of items) (it.kind === 'prism' && !it.lk.startsWith('map|') ? P : rest).push(it);
+  if (P.length < 2 || P.length > 800) return items;
+  const key = P.map((it) => `${it.lk}|${it.id}|${it.z0.toFixed(2)}|${it.z1.toFixed(2)}|${it.poly.length}|${it.poly[0].length}|${it.poly[0][0][0].toFixed(2)},${it.poly[0][0][1].toFixed(2)}`).join(';');
+  if (OLC.key === key && OLC.out) { S._olapN = OLC.n; return [...rest, ...OLC.out]; }
+  const vol = (it) => { let a = 0; it.poly.forEach((r, i) => (a += (i ? -1 : 1) * Math.abs(sArea(r)) / 2)); return Math.max(0, a) * (it.z1 - it.z0); };
+  const open = (r) => { const q = r.slice(); const a = q[0], b = q[q.length - 1]; if (q.length > 1 && a[0] === b[0] && a[1] === b[1]) q.pop(); return q; };
+  const toPC = (poly) => [poly.map((r) => r.map((p) => [p[0], p[1]]))];
+  const fromPC = (mp) => mp.map((pg) => pg.map(open)).filter((pg) => pg[0] && pg[0].length >= 3 && Math.abs(sArea(pg[0])) > 0.01);
+  const bb = P.map((it) => itemBBox(it)); const order = P.map((_, i) => i).sort((a, b) => vol(P[b]) - vol(P[a]));
+  const kept = []; const out = []; let n = 0;
+  for (const i of order) {
+    let pieces = [P[i]];
+    for (const K of kept) { const next = [];
+      for (const O of pieces) { const zo = Math.min(O.z1, K.it.z1) - Math.max(O.z0, K.it.z0); const ob = itemBBox(O);
+        if (zo < 0.02 || !(Math.min(ob.maxx, K.bb.maxx) - Math.max(ob.minx, K.bb.minx) > 0.02 && Math.min(ob.maxy, K.bb.maxy) - Math.max(ob.miny, K.bb.miny) > 0.02)) { next.push(O); continue; }
+        let inter, diff; try { inter = fromPC(pc.intersection(toPC(O.poly), toPC(K.it.poly))); } catch (e) { next.push(O); continue; }
+        if (inter.reduce((s, pg) => s + Math.abs(sArea(pg[0])), 0) < 0.05) { next.push(O); continue; }
+        try { diff = fromPC(pc.difference(toPC(O.poly), toPC(K.it.poly))); } catch (e) { next.push(O); continue; }
+        n++; const fb = O.fb ?? O.z0;
+        for (const pg of diff) next.push({ ...O, poly: pg, fb, _ov: 1 });
+        for (const pg of inter) { if (K.it.z0 - O.z0 > 0.02) next.push({ ...O, poly: pg, z1: Math.min(O.z1, K.it.z0), fb, _ov: 1 }); if (O.z1 - K.it.z1 > 0.02) next.push({ ...O, poly: pg, z0: Math.max(O.z0, K.it.z1), fb, _ov: 1 }); } }
+      pieces = next; }
+    out.push(...pieces); kept.push({ it: P[i], bb: bb[i] });
+  }
+  OLC.key = key; OLC.out = out; OLC.n = n; S._olapN = n; return [...rest, ...out];
+}
 function render(fast = false) {
   ensureStyles(); if (S._terr && isVis('map|' + TERR_KEY)) buildTerrItems(false);
   const V = makeView(S.view); const R = areaRect(); const st = S.style; const LS = S.lstyle; const SHV = st.shadeOn === false ? 0 : +st.shade || 0; const SHC = /^#[0-9a-f]{6}$/i.test(st.shadeC || '') ? st.shadeC : '#000000';
@@ -2663,6 +2705,7 @@ function render(fast = false) {
     }
   });
 
+  const prismsOrig = items.filter((i) => i.kind === 'prism'); if (st.olap !== false) { try { items = resolveOverlaps(items); } catch (e) { log('Sobreposições: ' + e.message, true); } } else S._olapN = 0;
   const prismsAll = items.filter((i) => i.kind === 'prism');
   const meshAll = items.filter((i) => i.kind === 'mesh'); const flatHi = flats.filter((i) => (i.z || 0) > 0.05);
   const trees = items.filter((i) => i.kind === 'tree');
@@ -2759,7 +2802,7 @@ function render(fast = false) {
       const wF = L.floorW ?? L.strokeW, cF = L.floorC || L.stroke;
       if (it.lv > 1 && wF > 0 && !V.plan) it.poly.forEach((ring, ri) => { const fr = front[ri]; const wf = wallF[ri]; const n = ring.length; const st2 = it.fstep || (it.z1 - it.z0) / it.lv;
         for (let i = 0; i < n; i++) { if (!fr[i] || !wf[i]) continue; const a = ring[i], b = ring[(i + 1) % n];
-          for (let k = 1; k < it.lv; k++) { const z = it.z0 + k * st2; if (z >= it.z1 - 1e-6) break; edges.push({ a: [a[0], a[1], z], b: [b[0], b[1], z], c: cF, wS: 0, wI: wF, sil: false, floor: true, dash: 'solid', g, fs: [wf[i]] }); } } });
+          const fb0 = it.fb ?? it.z0; for (let k = 1; k < it.lv + 1; k++) { const z = fb0 + k * st2; if (z >= it.z1 - 1e-6) break; if (z <= it.z0 + 1e-6) continue; edges.push({ a: [a[0], a[1], z], b: [b[0], b[1], z], c: cF, wS: 0, wI: wF, sil: false, floor: true, dash: 'solid', g, fs: [wf[i]] }); } } });
     }
   }
   // meshes (envoltórias, objetos 3D)
@@ -3076,7 +3119,7 @@ function render(fast = false) {
   let annG = ''; if (S.view.ann?.on && !V.plan) { try { ANN_AK = null; const hexL = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '').trim()); if (!m) return null; const v = parseInt(m[1], 16); const ch = [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((u) => { u /= 255; return u <= 0.03928 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4; }); return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]; };
       const bgBase = S.style.bgT ? null : hexL(S.style.bg);
       const bgLum = (x, y) => { if (!idOp) return bgBase; const px = Math.floor(x * q), py = Math.floor(y * q); if (px < 0 || py < 0 || px >= ZW || py >= ZH) return bgBase; const fi = idOp[py * ZW + px]; if (fi < 0) return bgBase; const f = faces[fi]; const fl = f?.op?.fill; const L = hexL(fl) ?? hexL(f?.op?.base) ?? hexL(f?.op?.stroke); if (L == null) return bgBase; const op = f.op.fop ?? 1; return bgBase == null ? L : L * op + bgBase * (1 - op); };
-      annG = annBuild({ V, sc, ox, oy, prisms: prismsAll, safeId, bgLum }); if (!S._pubRect) annCollectSnap(V, sc, ox, oy, prismsAll, typeof tcProfile !== 'undefined' ? tcProfile : null); } catch (e) { log('Cotas: ' + e.message, true); } } else if (!S._pubRect) { S._annLast = []; S._annInfo = ''; }
+      annG = annBuild({ V, sc, ox, oy, prisms: prismsOrig, safeId, bgLum }); if (!S._pubRect) annCollectSnap(V, sc, ox, oy, prismsOrig, typeof tcProfile !== 'undefined' ? tcProfile : null); } catch (e) { log('Cotas: ' + e.message, true); } } else if (!S._pubRect) { S._annLast = []; S._annInfo = ''; }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${defs.join('')}</defs>${bgRect}${out}${annG}${north}</svg>`;
   S.lastSVG = svg; if (!fast && !S._pubRect && typeof schedulePublish === 'function') schedulePublish();
   if (S._pubRect) return; // publicação: desenha fora da tela, sem trocar a vista mostrada
@@ -4266,7 +4309,7 @@ function syncUI() {
   const isPlan = v.proj === 'ortho' && v.el >= 89.5; $('#fPlanRot').hidden = !isPlan; $('#planRot').value = Math.round(((v.az - 180) % 360 + 360) % 360);
   $('#areaMode').value = S.area.mode; $('#fBuffer').hidden = S.area.mode !== 'project';
   const HH = st.hid || {}; $('#hidOn').checked = !!HH.on; $('#hidC').value = HH.color || '#8E9196'; $('#hidW').value = HH.w ?? 0.5; $('#hidDash').value = HH.dash || 'dash';
-  renderStyleLib(); $('#palette').value = st.palette; $('#perfilGroup').checked = st.perfilGroup !== false; $('#perfilOn').checked = st.perfilOn !== false; $('#mergeCoplanar').checked = st.mergeCoplanar !== false; $('#stackJoin').checked = st.stackJoin !== false; $('#baseSrc').value = st.baseSrc || 'giraffe'; $('#colorMode').value = st.colorMode;
+  renderStyleLib(); $('#palette').value = st.palette; $('#perfilGroup').checked = st.perfilGroup !== false; $('#perfilOn').checked = st.perfilOn !== false; $('#olapOn').checked = st.olap !== false; $('#mergeCoplanar').checked = st.mergeCoplanar !== false; $('#stackJoin').checked = st.stackJoin !== false; $('#baseSrc').value = st.baseSrc || 'giraffe'; $('#colorMode').value = st.colorMode;
   $('#bg').value = st.bg; $('#bgT').checked = st.bgT; $('#ground').checked = st.ground; $('#groundFill').value = st.groundFill;
   $('#north').checked = st.north; $('#northBox').hidden = !st.north; $('#northStyle').value = st.northStyle || 'crossN'; $('#northC1').value = st.northC1 || '#1B1B1B'; $('#northC2').value = st.northC2 || '#FFFFFF'; $('#northLabel').checked = st.northLabel !== false; $('#northPos').value = st.northPos || 'br';
   const so = st.soil || {}; $('#soilOn').checked = !!so.on; $('#soilColor').value = so.color || '#C8B89A'; $('#soilLine').value = so.line || '#5D4A33'; $('#drapeRoofs').checked = st.drapeRoofs; $('#autoSync').checked = S.autoSync;
@@ -4500,6 +4543,7 @@ function wireUI() {
   $('#shLayers').addEventListener('change', (e) => { const lk = e.target.dataset.cast; if (lk == null) return; S.style.sh.noCast[lk] = !e.target.checked; render(); persist(); });
   $('#shColor').oninput = (e) => { S.style.sh.color = e.target.value; scheduleRender(); persist(); };
   const sty = (id, k, prop = 'value') => ($('#' + id).oninput = (e) => { S.style[k] = e.target[prop]; scheduleRender(); drawOverlay(); persist(); });
+  $('#olapOn').onchange = (e) => { S.style.olap = e.target.checked; OLC.key = ''; render(); persist(); };
   $('#perfilOn').onchange = (e) => { S.style.perfilOn = e.target.checked; render(); persist(); buildStyleUI(); };
   $('#perfilGroup').onchange = (e) => { S.style.perfilGroup = e.target.checked; render(); persist(); };
   $('#mergeCoplanar').onchange = (e) => { S.style.mergeCoplanar = e.target.checked; render(); persist(); };
