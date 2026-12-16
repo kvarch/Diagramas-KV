@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KV Axonometria — Beta V95</title>
+<title>KV Axonometria — Beta V98</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Hind:wght@300;400;500;600;700&display=swap');
 :root{font-family:'Hedley New','Hind',system-ui,-apple-system,sans-serif;}
@@ -393,7 +393,7 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="grp" role="heading" aria-level="2">Vista explodida</div>
     <h2>Explodir elementos</h2>
     <label class="check"><input type="checkbox" id="expOn">Vista explodida ativa nesta vista</label>
-    <p class="hint">Crie grupos com os elementos que se deslocam. Cada grupo tem deslocamento próprio na vertical (Z) e na horizontal (X/Y, em metros). Cotas, níveis e pontos da aba Documentação acompanham os elementos deslocados.</p>
+    <p class="hint">Crie grupos com os elementos que se deslocam. Cada grupo tem deslocamento próprio na vertical (Z) e na horizontal, nos eixos da vista (em metros). Cotas, níveis e pontos da aba Documentação acompanham os elementos deslocados.</p>
     <div id="expBox">
       <h3 class="sub">Novo grupo</h3>
       <div class="row"><button id="btnExpNew">Novo grupo da seleção do Giraffe</button></div>
@@ -405,12 +405,14 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
       <div class="field"><label for="expGap">Espaço entre grupos (m)</label><div class="ctl"><input type="number" id="expGap" step="1" value="15"></div></div>
       <div class="row"><button id="btnExpDist">Distribuir na vertical (de baixo para cima)</button><button id="btnExpZero">Zerar deslocamentos</button></div>
       <h3 class="sub">Grupos</h3>
+      <p class="hint" id="expAxInfo" aria-live="polite"></p>
       <div id="expGroups"></div>
       <h3 class="sub">Linhas de projeção</h3>
       <label class="check"><input type="checkbox" id="expProjOn">Mostrar linhas de projeção (na direção do deslocamento)</label>
       <div class="field"><label for="expProjC">Cor</label><div class="ctl"><input type="color" id="expProjC"></div></div>
       <div class="field"><label for="expProjW">Espessura</label><div class="ctl"><input type="number" id="expProjW" min="0.2" max="4" step="0.1"></div></div>
       <div class="field"><label for="expProjD">Traço</label><div class="ctl"><select id="expProjD"><option value="dash">Tracejado</option><option value="dot">Pontilhado</option><option value="solid">Contínuo</option></select></div></div>
+      <div class="field"><label for="expProjM">Linhas a partir de</label><div class="ctl"><select id="expProjM"><option value="outline">Arestas do contorno do grupo</option><option value="hull">Contorno convexo (envoltória)</option><option value="all">Todas as arestas verticais</option></select></div></div>
       <label class="check"><input type="checkbox" id="expProjHide">Esconder as linhas atrás dos volumes</label>
     </div>
   </section>
@@ -608,6 +610,11 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
       <p class="hint">Textos automáticos sobre os elementos. Campos: {uso} {sigla} {pav} {pavs} {alt} {area} {areat} {nome} {layer}. Quebra de linha: Enter. Com a vista explodida ligada, a chamada de um elemento que está num grupo pode valer para o grupo inteiro.</p>
       <div class="field"><label for="callStyle">Estilo das novas chamadas</label><div class="ctl"><select id="callStyle"><option value="leader">Com linha de chamada</option><option value="over">Sem linha, sobre o elemento</option><option value="face">Colada na fachada</option></select></div></div>
       <div class="field" id="fCallOr"><label for="callOr">Texto na fachada</label><div class="ctl"><select id="callOr"><option value="h">Horizontal</option><option value="v">Vertical</option></select></div></div>
+      <div class="field" id="fCallLead"><label for="callLead">Linha de chamada</label><div class="ctl"><select id="callLead"><option value="diag">Inclinada</option><option value="h">Horizontal</option><option value="v">Vertical</option></select></div></div>
+      <div class="field" id="fCallSide"><label for="callSide">Lado do texto</label><div class="ctl"><select id="callSide"><option value="auto">Automático (para fora)</option><option value="l">Esquerda</option><option value="r">Direita</option></select></div></div>
+      <div class="field" id="fCallVDir"><label for="callVDir">Linha vertical para</label><div class="ctl"><select id="callVDir"><option value="up">Cima</option><option value="down">Baixo</option></select></div></div>
+      <div class="field" id="fCallAlign"><label for="callAlign">Posição dos textos</label><div class="ctl"><select id="callAlign"><option value="free">Livre</option><option value="align">Alinhados (coluna ou linha comum)</option><option value="dist">Mesma distância do ponto</option></select></div></div>
+      <div class="field" id="fCallDist"><label for="callDist">Distância da linha (px, 0 = automática)</label><div class="ctl"><input type="number" id="callDist" min="0" max="600" step="1"></div></div>
       <div class="field"><label for="callTpl">Texto padrão</label><div class="ctl"><textarea id="callTpl" rows="3"></textarea></div></div>
       <label class="check"><input type="checkbox" id="callByGrp">Chamada do grupo da vista explodida quando o elemento estiver num grupo</label>
       <div class="row"><button id="btnCallPick">Chamada num elemento (clicar no desenho)</button></div>
@@ -666,14 +673,25 @@ button.icon.edit{border:1px solid var(--md-sys-color-outline-variant)}
     <div class="row"><button class="primary" id="btnProbeGltf">Testar exportação 3D</button></div>
     <div class="card" id="gltfResult" hidden aria-live="polite"></div>
   </section>
-  <footer class="app-footer">Beta - V95 · © 2026 Königsberger Vannucchi</footer>
+  <footer class="app-footer">Beta - V98 · © 2026 Königsberger Vannucchi</footer>
 </div>
 </aside>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-/* KV Axonometria — Beta V95 */
+/* KV Axonometria — Beta V98 */
+/* V98: Chamadas com linha inclinada, horizontal ou vertical, lado escolhido e textos livres, alinhados (coluna/linha)
+   ou à mesma distância; nº de pavimentos lido da propriedade de cada elemento (levels / piso a piso), contado uma vez
+   por elemento (partes e lajes não somam) e por pilha (volumes lado a lado dão o maior, ou "16 a 23").
+   V97 (anterior): */
+/* V97: Linhas de projeção por contorno (união das projeções do grupo), contorno convexo ou todas as arestas verticais
+   (cada vértice, a partir da base do elemento); opção geral e por grupo.
+   V96 (anterior): */
+/* V96: Deslocamento horizontal da vista explodida nos eixos da vista: em axonometria/isometria, os dois eixos
+   oblíquos (↗ e ↘); em elevação, lateral e profundidade; em planta, horizontal e vertical da tela. Grupos antigos
+   (leste/norte) são convertidos sem mudar a posição.
+   V95 (anterior): */
 /* V95: Chamadas na aba Documentação — texto automático com uso, nº de pavimentos, altura, área, nome e layer de cada
    elemento ou grupo da vista explodida; três estilos: com linha de chamada, sem linha sobre o elemento e colada na fachada
    (horizontal ou vertical, no plano da fachada). Chamadas acompanham a vista explodida e podem ser arrastadas no desenho.
@@ -913,7 +931,7 @@ window.addEventListener('message', (e) => {
   try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d?.type) MSG.types[d.type] = (MSG.types[d.type] || 0) + 1; } catch (err) { /* not json */ }
   if (!SDK_READY && EARLY.length < 400) EARLY.push(e);
 });
-const VERSION = 'V95';
+const VERSION = 'V98';
 const D2R = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1539,6 +1557,7 @@ function pushFeature(list, f, src, P, opts = {}) {
   const olG = f._display2dOutline?.geometry || p._display2dOutline?.geometry || null;
   const lcp = lineColorProp(p); const inkHex = lcp != null ? toHex(lcp, meta.color) : meta.color; const lineMeta = { colorReal: lcp != null, cprops: parts.lines.length ? colorProps(p) : undefined };
   const pushInk = (zz) => { if (!olG) return false; const op = geomToParts(olG, P); let n = 0; for (const pp of op.polys) { const o = orientPoly(pp); if (o.length) { list.push({ ...meta, color: inkHex, kind: 'poly', ink: true, poly: o, z: zz }); n++; } } return n > 0; };
+  meta.fz0 = z0; meta.fz1 = z1; meta.lvP = isFinite(lv) && lv > 0 ? Math.round(lv) : 0; meta.f2f = isFinite(f2f) && f2f > 0 ? f2f : 0;
   for (const poly of parts.polys) {
     const o = orientPoly(poly); if (!o.length || Math.abs(sArea(o[0])) < 0.01) continue;
     if (nf) {
@@ -1639,7 +1658,7 @@ const ANN_EL = [['chain', 'Cadeia piso a piso'], ['total', 'Altura total'], ['lv
 const ANN_POS = [['left', 'Esq.'], ['mid', 'Meio'], ['right', 'Dir.'], ['off', 'Não']];
 const ANN0 = { on: false, auto: true, sets: [], ref: { mode: 'terrain', baseId: null, val: null }, terreo: {}, lvMode: 'abs', lvlWhich: 'top', lvOn: {},
   pos: { chain: 'right', total: 'right', lvl: 'right', num: 'left', name: 'left', title: 'mid' }, sep: ' – ', alN: 'end', alU: 'start', numTpl: '{n}º Pavto.', subTpl: '{n}º Subsolo', wT: 'Térreo', useMode: 'full', sig: {}, txtN: {}, txtU: {},
-  size: 11, color: '#1B1B1B', colorL: '#FFFFFF', autoC: true, halo: false, haloC: '#FFFFFF', haloW: 2, colN: {}, colU: {}, size2: 0, lw: 0.6, off: 16, gap: 18, dec: 2, marks: [], adj: {}, calls: [], callStyle: 'leader', callOr: 'h', callTpl: '{uso}\n{pavs}', callSize: 0, callH: 2, callBold: true, callByGrp: true };
+  size: 11, color: '#1B1B1B', colorL: '#FFFFFF', autoC: true, halo: false, haloC: '#FFFFFF', haloW: 2, colN: {}, colU: {}, size2: 0, lw: 0.6, off: 16, gap: 18, dec: 2, marks: [], adj: {}, calls: [], callStyle: 'leader', callOr: 'h', callTpl: '{uso}\n{pavs}', callSize: 0, callH: 2, callBold: true, callByGrp: true, callLead: 'diag', callSide: 'auto', callVDir: 'up', callAlign: 'free', callDist: 0 };
 function annS() {
   const a = (S.view.ann = S.view.ann || {});
   if (!a.pos && (a.chain !== undefined || a.names !== undefined || a.tpl !== undefined)) { // migração V68–V70
@@ -2005,6 +2024,13 @@ function annBind2() {
 /* ---------------- VISTA EXPLODIDA (V94) ---------------- */
 const EXP0 = { on: false, groups: [], gap: 15, proj: { on: true, color: '#555555', w: 0.8, dash: 'dash', hide: true } };
 function expS() { const e = (S.view.exp = S.view.exp || {}); for (const k of Object.keys(EXP0)) if (e[k] === undefined) e[k] = cloneJ(EXP0[k]); e.proj = { ...EXP0.proj, ...e.proj }; return e; }
+function expBasis() { const v = S.view; const k = `${v.az}|${v.el}|${v.proj}`; if (expBasis.k === k) return expBasis.b; const V = makeView(v); const r = [V.rx, V.ry], f = [V.fx, V.fy]; let b;
+  if (V.plan) b = { t: 'planta', A: r, B: f, la: 'Horizontal na tela (m, + para a direita)', lb: 'Vertical na tela (m, + para cima)' };
+  else if (V.elev) b = { t: 'elevação', A: r, B: f, la: 'Lateral (m, + para a direita)', lb: 'Profundidade (m, + para trás)' };
+  else { const s = Math.SQRT1_2; b = { t: 'axonometria', A: [(r[0] + f[0]) * s, (r[1] + f[1]) * s], B: [(r[0] - f[0]) * s, (r[1] - f[1]) * s], la: 'Eixo ↗ (m, + para a direita e ao fundo)', lb: 'Eixo ↘ (m, + para a direita e à frente)' }; }
+  expBasis.k = k; expBasis.b = b; return b; }
+function expW(g) { if (g.ax === 'v') { const b = expBasis(); const p = +g.a || 0, q = +g.b || 0; return [p * b.A[0] + q * b.B[0], p * b.A[1] + q * b.B[1], +g.dz || 0]; } return [+g.dx || 0, +g.dy || 0, +g.dz || 0]; }
+function expToView(g) { if (g.ax === 'v') return; const b = expBasis(); const dx = +g.dx || 0, dy = +g.dy || 0; g.a = +(dx * b.A[0] + dy * b.A[1]).toFixed(3); g.b = +(dx * b.B[0] + dy * b.B[1]).toFixed(3); g.ax = 'v'; delete g.dx; delete g.dy; }
 const EXPOFF = new WeakMap(); // item deslocado → {g, o:[dx,dy,dz], orig}
 function expGroupOf(e, it) { for (const g of e.groups) { if (g.on === false) continue; if ((g.ids || []).map(String).includes(String(it.id)) || (g.layers || []).includes(it.layer)) return g; } return null; }
 function expShift(it, o) { const [dx, dy, dz] = o; const sh = (p) => (p.length >= 3 ? [p[0] + dx, p[1] + dy, p[2] + dz, ...p.slice(3)] : [p[0] + dx, p[1] + dy]);
@@ -2012,14 +2038,17 @@ function expShift(it, o) { const [dx, dy, dz] = o; const sh = (p) => (p.length >
   for (const k of ['z0', 'z1', 'z', 'fb']) if (typeof it[k] === 'number') r[k] = it[k] + dz; return r; }
 function expApply(items) {
   const e = S.view.exp; if (!e?.on || !(e.groups || []).length) return items;
-  return items.map((it) => { if (it.lk?.startsWith('map|')) return it; const g = expGroupOf(e, it); if (!g) return it; const o = [+g.dx || 0, +g.dy || 0, +g.dz || 0]; if (!o[0] && !o[1] && !o[2]) return it; const r = expShift(it, o); EXPOFF.set(r, { g: g.id, o, orig: it }); return r; });
+  return items.map((it) => { if (it.lk?.startsWith('map|')) return it; const g = expGroupOf(e, it); if (!g) return it; const o = expW(g); if (!o[0] && !o[1] && !o[2]) return it; const r = expShift(it, o); EXPOFF.set(r, { g: g.id, o, orig: it }); return r; });
 }
-const expOffOf = (gid) => { const e = S.view.exp; if (!e?.on || !gid) return [0, 0, 0]; const g = (e.groups || []).find((x) => x.id === gid && x.on !== false); return g ? [+g.dx || 0, +g.dy || 0, +g.dz || 0] : [0, 0, 0]; };
-function expProjOps(items, V) { // linhas de projeção: dos cantos da base deslocada até a posição original
+const expOffOf = (gid) => { const e = S.view.exp; if (!e?.on || !gid) return [0, 0, 0]; const g = (e.groups || []).find((x) => x.id === gid && x.on !== false); return g ? expW(g) : [0, 0, 0]; };
+function expProjOps(items, V) { // linhas de projeção: da posição original até a deslocada
   const e = S.view.exp; if (!e?.on || e.proj?.on === false) return []; const out = []; const by = new Map();
-  for (const it of items) { const m = EXPOFF.get(it); if (!m || it.kind !== 'prism') continue; let b = by.get(m.g); if (!b) by.set(m.g, (b = { o: m.o, pts: [], z0: Infinity })); for (const r of m.orig.poly) for (const p of r) b.pts.push([p[0], p[1]]); b.z0 = Math.min(b.z0, m.orig.z0); }
-  for (const [gid, b] of by) { const g = e.groups.find((x) => x.id === gid); if (g?.proj === false) continue; const hull = convexHull(b.pts); const [dx, dy, dz] = b.o;
-    for (const p of hull) { const A = [p[0], p[1], b.z0], B = [p[0] + dx, p[1] + dy, b.z0 + dz]; const op = { t: 'line', g: 'Linhas de projeção', pts: [V.P(...A), V.P(...B)], stroke: e.proj.color || '#555555', sw: +e.proj.w || 0.8, dash: e.proj.dash || 'dash' }; if (e.proj.hide !== false) op.w3 = [A, B]; else op.top = true; out.push(op); } }
+  for (const it of items) { const m = EXPOFF.get(it); if (!m || it.kind !== 'prism') continue; let b = by.get(m.g); if (!b) by.set(m.g, (b = { o: m.o, its: [], z0: Infinity })); b.its.push(m.orig); b.z0 = Math.min(b.z0, m.orig.z0); }
+  for (const [gid, b] of by) { const g = e.groups.find((x) => x.id === gid); if (g?.proj === false) continue; const mode = g?.projMode || e.proj.mode || 'outline'; const [dx, dy, dz] = b.o; let P3 = [];
+    if (mode === 'all') { const mz = new Map(); for (const it of b.its) for (const r of it.poly) for (const p of r) { const k = p[0].toFixed(2) + ',' + p[1].toFixed(2); const z = mz.get(k); if (z == null || it.z0 < z[2]) mz.set(k, [p[0], p[1], it.z0]); } P3 = [...mz.values()]; }
+    else if (mode === 'outline' && PC()) { try { const u = PC().union(...b.its.map((it) => [it.poly.map((r) => { const q = r.map((p) => [p[0], p[1]]); return q.concat([q[0]]); })])); for (const poly of u) { const r = poly[0]; for (let i = 0; i < r.length - 1; i++) P3.push([r[i][0], r[i][1], b.z0]); } } catch (err) { P3 = []; } }
+    if (!P3.length) P3 = convexHull(b.its.flatMap((it) => it.poly.flatMap((r) => r.map((p) => [p[0], p[1]])))).map((p) => [p[0], p[1], b.z0]);
+    for (const A of P3) { const B = [A[0] + dx, A[1] + dy, A[2] + dz]; const op = { t: 'line', g: 'Linhas de projeção', pts: [V.P(...A), V.P(...B)], stroke: e.proj.color || '#555555', sw: +e.proj.w || 0.8, dash: e.proj.dash || 'dash' }; if (e.proj.hide !== false) op.w3 = [A, B]; else op.top = true; out.push(op); } }
   return out;
 }
 function convexHull(P) { const pts = P.map((p) => [p[0], p[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (pts.length < 3) return pts; const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); const lo = [], up = [];
@@ -2028,34 +2057,36 @@ function expSyncUI() {
   const e = expS(); $('#expOn').checked = !!e.on; $('#expGap').value = e.gap ?? 15;
   const lays = [...new Set(S.items.filter((i) => !i.lk.startsWith('map|')).map((i) => i.layer))].sort(); S._expLay = S._expLay || new Set();
   $('#expLayers').innerHTML = lays.map((l) => `<label class="check"><input type="checkbox" data-explay="${esc(l)}"${S._expLay.has(l) ? ' checked' : ''}>${esc(l)}</label>`).join('') || '<p class="hint">Nenhum layer.</p>';
+  const B = expBasis(); e.groups.forEach(expToView); const ax = document.getElementById('expAxInfo'); if (ax) ax.textContent = `Deslocamento horizontal nos eixos da vista atual (${B.t}).`;
   $('#expGroups').innerHTML = !e.groups.length ? '<p class="hint">Nenhum grupo ainda.</p>' : e.groups.map((g, i) => `<div class="annset"><div class="field"><label for="expN${i}">Nome</label><div class="ctl"><input type="text" id="expN${i}" data-expn="${i}" value="${esc(g.name || '')}"></div></div>
     <label class="check"><input type="checkbox" data-expon="${i}"${g.on !== false ? ' checked' : ''}>Deslocar este grupo</label>
     <div class="field"><label for="expZ${i}">Vertical Z (m)</label><div class="ctl"><input type="number" id="expZ${i}" data-expz="${i}" step="1" value="${+g.dz || 0}"></div></div>
-    <div class="field"><label for="expX${i}">Horizontal X (m, leste)</label><div class="ctl"><input type="number" id="expX${i}" data-expx="${i}" step="1" value="${+g.dx || 0}"></div></div>
-    <div class="field"><label for="expY${i}">Horizontal Y (m, norte)</label><div class="ctl"><input type="number" id="expY${i}" data-expy="${i}" step="1" value="${+g.dy || 0}"></div></div>
+    <div class="field"><label for="expX${i}">${esc(B.la)}</label><div class="ctl"><input type="number" id="expX${i}" data-expx="${i}" step="1" value="${+g.a || 0}"></div></div>
+    <div class="field"><label for="expY${i}">${esc(B.lb)}</label><div class="ctl"><input type="number" id="expY${i}" data-expy="${i}" step="1" value="${+g.b || 0}"></div></div>
     <label class="check"><input type="checkbox" data-expproj="${i}"${g.proj !== false ? ' checked' : ''}>Linhas de projeção deste grupo</label>
+    <div class="field"><label for="expPM${i}">Linhas a partir de</label><div class="ctl"><select id="expPM${i}" data-exppm="${i}"><option value="">Padrão (abaixo)</option><option value="outline"${g.projMode === 'outline' ? ' selected' : ''}>Contorno do grupo</option><option value="hull"${g.projMode === 'hull' ? ' selected' : ''}>Contorno convexo</option><option value="all"${g.projMode === 'all' ? ' selected' : ''}>Todas as arestas</option></select></div></div>
     <p class="hint">${(g.ids || []).length} elemento(s)${(g.layers || []).length ? ' + layers: ' + g.layers.map(esc).join(', ') : ''}</p>
     <div class="row"><button data-expsel="${i}">Selecionar no Giraffe</button></div>
     <div class="row"><button data-exprep="${i}">Substituir pela seleção</button><button data-expadd="${i}">Somar seleção</button><button data-expsub="${i}">Tirar seleção</button></div>
     <div class="row"><button data-expup="${i}" aria-label="Subir ${esc(g.name || '')} na lista">↑</button><button data-expdel="${i}" aria-label="Remover o grupo ${esc(g.name || '')}">Remover</button></div></div>`).join('');
-  $('#expProjOn').checked = e.proj.on !== false; $('#expProjC').value = toHex(e.proj.color || '#555555'); $('#expProjW').value = e.proj.w ?? 0.8; $('#expProjD').value = e.proj.dash || 'dash'; $('#expProjHide').checked = e.proj.hide !== false;
+  $('#expProjOn').checked = e.proj.on !== false; $('#expProjC').value = toHex(e.proj.color || '#555555'); $('#expProjW').value = e.proj.w ?? 0.8; $('#expProjD').value = e.proj.dash || 'dash'; $('#expProjHide').checked = e.proj.hide !== false; $('#expProjM').value = e.proj.mode || 'outline';
 }
 function expCommit(full) { if (full) expSyncUI(); render(); persist(); }
 function expIdsOf(g) { const ids = new Set((g.ids || []).map(String)); const lys = new Set(g.layers || []); for (const it of S.items) if (lys.has(it.layer)) ids.add(String(it.id)); return [...ids]; }
 function expBind() {
   const e = () => expS(); const nid = () => 'e' + Date.now().toString(36) + Math.floor(Math.random() * 1e3);
   $('#expOn').onchange = (ev) => { e().on = ev.target.checked; expCommit(true); };
-  $('#btnExpNew').onclick = async () => { const ids = await annSelIds(); if (!ids.length) { toast('Selecione no Giraffe os elementos do grupo e clique de novo.'); return; } const E = e(); E.groups.push({ id: nid(), name: 'Grupo ' + (E.groups.length + 1), ids, layers: [], dz: 0, dx: 0, dy: 0 }); E.on = true; toast(`Grupo criado com ${ids.length} elemento(s).`); expCommit(true); };
+  $('#btnExpNew').onclick = async () => { const ids = await annSelIds(); if (!ids.length) { toast('Selecione no Giraffe os elementos do grupo e clique de novo.'); return; } const E = e(); E.groups.push({ id: nid(), name: 'Grupo ' + (E.groups.length + 1), ids, layers: [], dz: 0, ax: 'v', a: 0, b: 0 }); E.on = true; toast(`Grupo criado com ${ids.length} elemento(s).`); expCommit(true); };
   $('#expLayers').onchange = (ev) => { const l = ev.target.dataset.explay; if (l == null) return; S._expLay = S._expLay || new Set(); if (ev.target.checked) S._expLay.add(l); else S._expLay.delete(l); };
-  $('#btnExpLay1').onclick = () => { const ls = [...(S._expLay || [])]; if (!ls.length) { toast('Marque um ou mais layers.'); return; } const E = e(); E.groups.push({ id: nid(), name: ls.length === 1 ? ls[0] : 'Grupo ' + (E.groups.length + 1), ids: [], layers: ls, dz: 0, dx: 0, dy: 0 }); E.on = true; S._expLay.clear(); expCommit(true); };
-  $('#btnExpLayN').onclick = () => { const ls = [...(S._expLay || [])]; if (!ls.length) { toast('Marque um ou mais layers.'); return; } const E = e(); for (const l of ls) E.groups.push({ id: nid(), name: l, ids: [], layers: [l], dz: 0, dx: 0, dy: 0 }); E.on = true; S._expLay.clear(); expCommit(true); };
+  $('#btnExpLay1').onclick = () => { const ls = [...(S._expLay || [])]; if (!ls.length) { toast('Marque um ou mais layers.'); return; } const E = e(); E.groups.push({ id: nid(), name: ls.length === 1 ? ls[0] : 'Grupo ' + (E.groups.length + 1), ids: [], layers: ls, dz: 0, ax: 'v', a: 0, b: 0 }); E.on = true; S._expLay.clear(); expCommit(true); };
+  $('#btnExpLayN').onclick = () => { const ls = [...(S._expLay || [])]; if (!ls.length) { toast('Marque um ou mais layers.'); return; } const E = e(); for (const l of ls) E.groups.push({ id: nid(), name: l, ids: [], layers: [l], dz: 0, ax: 'v', a: 0, b: 0 }); E.on = true; S._expLay.clear(); expCommit(true); };
   $('#expGap').onchange = (ev) => { e().gap = +ev.target.value || 0; persist(); };
   $('#btnExpDist').onclick = () => { const E = e(); if (!E.groups.length) return; const gap = +E.gap || 0; const zmin = (g) => { const ids = new Set(expIdsOf(g)); let z = Infinity; for (const it of S.items) if (it.kind === 'prism' && ids.has(String(it.id))) z = Math.min(z, it.z0); return z; };
     const order = E.groups.map((g) => [g, zmin(g)]).sort((a, b) => a[1] - b[1]); order.forEach(([g], i) => { g.dz = i * gap; }); E.on = true; toast('Grupos distribuídos na vertical.'); expCommit(true); };
-  $('#btnExpZero').onclick = () => { for (const g of e().groups) { g.dx = 0; g.dy = 0; g.dz = 0; } expCommit(true); };
-  $('#expGroups').onchange = (ev) => { const t = ev.target; const E = e(); const i = +(t.dataset.expn ?? t.dataset.expon ?? t.dataset.expz ?? t.dataset.expx ?? t.dataset.expy ?? t.dataset.expproj); const g = E.groups[i]; if (!g) return;
-    if (t.dataset.expn != null) g.name = t.value.trim() || 'Grupo'; else if (t.dataset.expon != null) g.on = t.checked; else if (t.dataset.expproj != null) g.proj = t.checked;
-    else { const v = +String(t.value).replace(',', '.') || 0; if (t.dataset.expz != null) g.dz = v; else if (t.dataset.expx != null) g.dx = v; else g.dy = v; }
+  $('#btnExpZero').onclick = () => { for (const g of e().groups) { g.ax = 'v'; g.a = 0; g.b = 0; g.dz = 0; delete g.dx; delete g.dy; } expCommit(true); };
+  $('#expGroups').onchange = (ev) => { const t = ev.target; const E = e(); const i = +(t.dataset.expn ?? t.dataset.expon ?? t.dataset.expz ?? t.dataset.expx ?? t.dataset.expy ?? t.dataset.expproj ?? t.dataset.exppm); const g = E.groups[i]; if (!g) return;
+    if (t.dataset.expn != null) g.name = t.value.trim() || 'Grupo'; else if (t.dataset.expon != null) g.on = t.checked; else if (t.dataset.expproj != null) g.proj = t.checked; else if (t.dataset.exppm != null) g.projMode = t.value || null;
+    else { const v = +String(t.value).replace(',', '.') || 0; if (t.dataset.expz != null) g.dz = v; else { expToView(g); if (t.dataset.expx != null) g.a = v; else g.b = v; } }
     expCommit(false); };
   $('#expGroups').onclick = async (ev) => { const b = ev.target.closest('button'); if (!b) return; const E = e(); const i = +(b.dataset.expsel ?? b.dataset.exprep ?? b.dataset.expadd ?? b.dataset.expsub ?? b.dataset.expup ?? b.dataset.expdel); const g = E.groups[i]; if (!g) return;
     if (b.dataset.expsel != null) { await annSelectInGiraffe(expIdsOf(g)); return; }
@@ -2068,6 +2099,7 @@ function expBind() {
   $('#expProjC').onchange = (ev) => { e().proj.color = ev.target.value; expCommit(false); };
   $('#expProjW').onchange = (ev) => { const v = +ev.target.value; if (v > 0) { e().proj.w = v; expCommit(false); } };
   $('#expProjD').onchange = (ev) => { e().proj.dash = ev.target.value; expCommit(false); };
+  $('#expProjM').onchange = (ev) => { e().proj.mode = ev.target.value; expCommit(false); };
   $('#expProjHide').onchange = (ev) => { e().proj.hide = ev.target.checked; expCommit(false); };
 }
 
@@ -2077,15 +2109,28 @@ function callItemsOf(c) { const ok = (it) => it.kind === 'prism' && !it.lk.start
   let ids; if (c.ref.t === 'grp') { const g = (S.view.exp?.groups || []).find((x) => x.id === c.ref.id); if (!g) return []; ids = new Set(expIdsOf(g)); } else ids = new Set((c.ref.ids || []).map(String));
   return S.items.filter((it) => ok(it) && ids.has(String(it.id))); }
 function callOffOf(c, its) { const e = S.view.exp; if (!e?.on) return [0, 0, 0]; if (c.ref.t === 'grp') return expOffOf(c.ref.id); const g = its[0] && expGroupOf(e, its[0]); return g ? expOffOf(g.id) : [0, 0, 0]; }
+function callFeats(its) { const by = new Map();
+  for (const i of its) { const k = String(i.id); let f = by.get(k); if (!f) by.set(k, (f = { id: k, its: [], z0: Infinity, z1: -Infinity, n: 0 })); f.its.push(i); f.z0 = Math.min(f.z0, i.fz0 ?? i.z0); f.z1 = Math.max(f.z1, i.fz1 ?? i.z1); if (i.lvP > 0) f.n = Math.max(f.n, i.lvP); }
+  for (const f of by.values()) { const i0 = f.its[0]; if (!f.n) f.n = i0.f2f > 0.5 ? Math.max(1, Math.round((f.z1 - f.z0) / i0.f2f)) : i0.lv > 0 ? i0.lv : Math.max(1, f.its.filter((x) => x.slab).length);
+    const zb = Math.min(...f.its.map((x) => x.z0)); f.area = f.its.filter((x) => x.z0 <= zb + 0.01).reduce((s, x) => s + callFootA(x), 0);
+    let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const x of f.its) for (const r of x.poly) for (const p of r) { a = Math.min(a, p[0]); b = Math.min(b, p[1]); c = Math.max(c, p[0]); d = Math.max(d, p[1]); } f.bb = [a, b, c, d]; }
+  return [...by.values()]; }
+function callFloors(fs) { // pilhas = elementos que se sobrepõem em planta; em cada pilha conta os níveis distintos
+  const par = fs.map((_, i) => i); const root = (i) => (par[i] === i ? i : (par[i] = root(par[i]))); const t = 0.5;
+  for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) { const A = fs[i].bb, B = fs[j].bb; if (A[0] + t < B[2] && B[0] + t < A[2] && A[1] + t < B[3] && B[1] + t < A[3]) par[root(i)] = root(j); }
+  const cl = new Map(); fs.forEach((f, i) => { const r = root(i); if (!cl.has(r)) cl.set(r, []); cl.get(r).push(f); });
+  const ns = [...cl.values()].map((g) => { const zs = []; for (const f of g) { const st = (f.z1 - f.z0) / f.n; for (let k = 0; k < f.n; k++) zs.push(f.z0 + k * st); } zs.sort((x, y) => x - y); let n = 0, last = -Infinity; for (const z of zs) { if (z - last > 0.6) { n++; last = z; } } return n; });
+  return ns.length ? [Math.min(...ns), Math.max(...ns)] : [0, 0]; }
 function callText(a, c, its) {
   const N = (v, d = 0) => (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }); const U = (arr) => [...new Set(arr.filter((x) => x != null && x !== ''))];
+  const fts = callFeats(its); const [pmin, pmax] = callFloors(fts); const pav = pmin === pmax ? String(pmax) : `${pmin} a ${pmax}`;
   const us = U(its.map((i) => annCat(i.usage)?.full || i.usage)); const sg = U(its.map((i) => { const k = annCat(i.usage); return k ? String(a.sig?.[k.full] ?? '').trim() || k.sig : ''; }));
-  const pav = its.reduce((s, i) => s + (i.lv > 0 ? i.lv : 1), 0); let z0 = Infinity, z1 = -Infinity; for (const i of its) { z0 = Math.min(z0, i.z0); z1 = Math.max(z1, i.z1); }
-  const ar = its.reduce((s, i) => s + callFootA(i), 0), art = its.reduce((s, i) => s + callFootA(i) * (i.lv > 0 ? i.lv : 1), 0);
+  const z0 = Math.min(...fts.map((f) => f.z0)), z1 = Math.max(...fts.map((f) => f.z1));
+  const ar = fts.reduce((s, f) => s + f.area, 0), art = fts.reduce((s, f) => s + f.area * f.n, 0);
   const nm = c.ref.t === 'grp' ? ((S.view.exp?.groups || []).find((x) => x.id === c.ref.id)?.name || '') : U(its.map((i) => i.name)).join(' / ');
   const t = String(c.txt || a.callTpl || '{uso}\n{pavs}');
-  return t.replace(/\{uso\}/g, us.join(' / ')).replace(/\{sigla\}/g, sg.join('/')).replace(/\{pavs\}/g, pav === 1 ? '1 pavimento' : pav + ' pavimentos').replace(/\{pav\}/g, String(pav))
-    .replace(/\{alt\}/g, its.length ? N(z1 - z0, 2) + ' m' : '').replace(/\{areat\}/g, N(art) + ' m²').replace(/\{area\}/g, N(ar) + ' m²').replace(/\{nome\}/g, nm).replace(/\{layer\}/g, U(its.map((i) => i.layer)).join(' / '))
+  return t.replace(/\{uso\}/g, us.join(' / ')).replace(/\{sigla\}/g, sg.join('/')).replace(/\{pavs\}/g, pav === '1' ? '1 pavimento' : pav + ' pavimentos').replace(/\{pav\}/g, pav)
+    .replace(/\{alt\}/g, fts.length ? N(z1 - z0, 2) + ' m' : '').replace(/\{areat\}/g, N(art) + ' m²').replace(/\{area\}/g, N(ar) + ' m²').replace(/\{nome\}/g, nm).replace(/\{layer\}/g, U(its.map((i) => i.layer)).join(' / '))
     .split(/\n|\\n/).map((s) => s.trim()).filter(Boolean);
 }
 function callFace(V, it) { const r = it.poly[0]; let cx = 0, cy = 0; r.forEach((p) => { cx += p[0]; cy += p[1]; }); cx /= r.length; cy /= r.length; const zm = (it.z0 + it.z1) / 2; let best = null, bs = 0;
@@ -2093,7 +2138,7 @@ function callFace(V, it) { const r = it.poly[0]; let cx = 0, cy = 0; r.forEach((
     const s = (V.depth(mx, my, zm) - V.depth(mx + nx, my + ny, zm)) * L; if (s > bs) { bs = s; best = [[A[0], A[1]], [B[0], B[1]]]; } }
   return best; }
 function annCallsSVG(a, V, sc, ox, oy, o) {
-  const { fs: fs0, c, lw, F, FONT, bgL, cL, HIT, tx, midX } = o; const fs = +a.callSize > 0 ? +a.callSize : fs0; const lh = fs * 1.25; let g = '';
+  const { fs: fs0, c, lw, F, FONT, bgL, cL, HIT, tx, midX } = o; const fs = +a.callSize > 0 ? +a.callSize : fs0; const lh = fs * 1.25; let g = ''; const LQ = [];
   if (!S._pubRect) S._callTxt = {};
   for (const cl of a.calls || []) {
     const its = callItemsOf(cl); if (!its.length) continue; const lines = callText(a, cl, its); if (!S._pubRect) S._callTxt[cl.id] = lines; if (!lines.length) continue;
@@ -2119,12 +2164,27 @@ function annCallsSVG(a, V, sc, ox, oy, o) {
     if (st === 'over' || st === 'face') { const A = S2(cl.p || [(mnx + mxx) / 2, (mny + mxy) / 2, (z0 + z1) / 2]); const T = [A[0] + (off ? off[0] : 0), A[1] + (off ? off[1] : 0)];
       lines.forEach((s, i) => { g += tx(T[0], T[1] + (i - (lines.length - 1) / 2) * lh + fs * 0.35, s, 'middle', false, bold(i), fs); });
       const w = Math.max(...lines.map((s) => wOf(s, fs))); hitBox(T[0] - w / 2, T[1] - lines.length * lh / 2, T[0] + w / 2, T[1] + lines.length * lh / 2, off ? [off[0] / sc, off[1] / sc] : [0, 0]); continue; }
-    // com linha de chamada
-    const A = S2(cl.p || [bx, by, big.z1]); const sg0 = cl.side === 'l' ? -1 : cl.side === 'r' ? 1 : A[0] < midX ? -1 : 1; const op = off || [sg0 * fs * 5, -fs * 4]; const E = [A[0] + op[0], A[1] + op[1]]; const sg = Math.sign(op[0]) || sg0;
-    const Tq = [E[0] + sg * fs * 1.2, E[1]]; const dr = Math.max(1.3, fs * 0.18);
-    g += `<path${annAK()} d="M${F(A[0])} ${F(A[1])}L${F(E[0])} ${F(E[1])}L${F(Tq[0])} ${F(Tq[1])}" fill="none" stroke="${c}" stroke-width="${F(lw)}"/><circle${annAK()} cx="${F(A[0])}" cy="${F(A[1])}" r="${F(dr)}" fill="${c}"/>`;
-    const tX = Tq[0] + sg * fs * 0.35; lines.forEach((s, i) => { g += tx(tX, E[1] + (i - (lines.length - 1) / 2) * lh + fs * 0.35, s, sg > 0 ? 'start' : 'end', false, bold(i), fs); });
-    const w = Math.max(...lines.map((s) => wOf(s, fs))); hitBox(Math.min(E[0], tX - (sg < 0 ? w : 0)), E[1] - lines.length * lh / 2 - 2, Math.max(E[0], tX + (sg > 0 ? w : 0)), E[1] + lines.length * lh / 2 + 2, [op[0] / sc, op[1] / sc]);
+    // com linha de chamada: arranjo depois (alinhamento/distância)
+    const zTop = Math.max(...its.filter((x) => String(x.id) === String(big.id)).map((x) => x.z1));
+    LQ.push({ cl, lines, bold, hitBox, A: S2(cl.p || [bx, by, zTop]), off });
+  }
+  { // arranjo das chamadas com linha
+    const D = +a.callDist > 0 ? +a.callDist : fs * 5; const mode = a.callAlign || 'free'; const H = (q) => q.lines.length * lh;
+    for (const q of LQ) { q.lead = q.cl.lead || a.callLead || 'diag'; const sd = q.cl.side || (a.callSide && a.callSide !== 'auto' ? a.callSide : ''); q.sg = sd === 'l' ? -1 : sd === 'r' ? 1 : q.A[0] < midX ? -1 : 1; q.vd = (q.cl.vdir || a.callVDir || 'up') === 'down' ? 1 : -1; }
+    for (const q of LQ) { if (q.off) { q.E = [q.A[0] + q.off[0], q.A[1] + q.off[1]]; q.man = true; continue; }
+      if (q.lead === 'v') q.E = [q.A[0], q.A[1] + q.vd * D]; else if (q.lead === 'h') q.E = [q.A[0] + q.sg * D, q.A[1]]; else q.E = [q.A[0] + q.sg * D * 0.7, q.A[1] - D * 0.7]; }
+    if (mode === 'align') {
+      for (const s of [-1, 1]) { const C = LQ.filter((q) => !q.man && q.lead !== 'v' && q.sg === s); if (!C.length) continue; const xs = C.map((q) => q.E[0]); const col = s > 0 ? Math.max(...xs) : Math.min(...xs); C.forEach((q) => { q.E[0] = col; });
+        C.sort((p, q) => p.E[1] - q.E[1]); for (let i = 1; i < C.length; i++) { const p = C[i - 1], q = C[i]; const m = p.E[1] + (H(p) + H(q)) / 2 + fs * 0.6; if (q.E[1] < m) q.E[1] = m; } }
+      for (const v of [-1, 1]) { const C = LQ.filter((q) => !q.man && q.lead === 'v' && q.vd === v); if (!C.length) continue; const ys = C.map((q) => q.E[1]); const row = v < 0 ? Math.min(...ys) : Math.max(...ys); C.forEach((q) => { q.E[1] = row; }); } }
+    for (const q of LQ) { const { A, E, sg } = q; let d, T; ANN_AK = [q.cl.id, 'callout'];
+      if (q.lead === 'h') { if (Math.abs(E[1] - A[1]) < 0.5) d = `M${F(A[0])} ${F(A[1])}L${F(E[0])} ${F(E[1])}`; else { const K = E[0] - sg * fs * 1.5; d = `M${F(A[0])} ${F(A[1])}L${F(K)} ${F(A[1])}L${F(K)} ${F(E[1])}L${F(E[0])} ${F(E[1])}`; } T = E; }
+      else if (q.lead === 'v') { T = [E[0] + sg * fs * 1.2, E[1]]; d = `M${F(A[0])} ${F(A[1])}L${F(E[0])} ${F(E[1])}L${F(T[0])} ${F(T[1])}`; }
+      else { T = [E[0] + sg * fs * 1.2, E[1]]; d = `M${F(A[0])} ${F(A[1])}L${F(E[0])} ${F(E[1])}L${F(T[0])} ${F(T[1])}`; }
+      const dr = Math.max(1.3, fs * 0.18); g += `<path${annAK()} d="${d}" fill="none" stroke="${c}" stroke-width="${F(lw)}"/><circle${annAK()} cx="${F(A[0])}" cy="${F(A[1])}" r="${F(dr)}" fill="${c}"/>`;
+      const tXv = T[0] + sg * fs * 0.35; const ty0 = E[1] - (q.lines.length - 1) * lh / 2 + fs * 0.35;
+      q.lines.forEach((s, i) => { g += tx(tXv, ty0 + i * lh, s, sg > 0 ? 'start' : 'end', false, q.bold(i), fs); });
+      const w = Math.max(...q.lines.map((s) => s.length * fs * 0.56)); q.hitBox(Math.min(E[0], tXv - (sg < 0 ? w : 0)), Math.min(E[1], ty0 - fs) - 2, Math.max(E[0], tXv + (sg > 0 ? w : 0)), Math.max(E[1], ty0 + (q.lines.length - 1) * lh + fs * 0.3) + 2, [(E[0] - A[0]) / sc, (E[1] - A[1]) / sc]); }
   }
   ANN_AK = null; return g;
 }
@@ -2146,19 +2206,24 @@ function callPlace(p) {
 }
 function callsUI() {
   const a = annS(); const box = document.getElementById('callList'); if (!box) return;
-  $('#callStyle').value = a.callStyle || 'leader'; $('#callOr').value = a.callOr || 'h'; $('#fCallOr').hidden = (a.callStyle || 'leader') !== 'face'; $('#callTpl').value = a.callTpl ?? '{uso}\n{pavs}'; $('#callByGrp').checked = a.callByGrp !== false; $('#callSize').value = a.callSize || 0; $('#callH').value = a.callH ?? 2; $('#callBold').checked = a.callBold !== false;
+  $('#callStyle').value = a.callStyle || 'leader'; $('#callOr').value = a.callOr || 'h'; $('#fCallOr').hidden = (a.callStyle || 'leader') !== 'face'; $('#callLead').value = a.callLead || 'diag'; $('#callSide').value = a.callSide || 'auto'; $('#callVDir').value = a.callVDir || 'up'; $('#fCallVDir').hidden = (a.callLead || 'diag') !== 'v'; $('#callAlign').value = a.callAlign || 'free'; $('#callDist').value = a.callDist || 0; $('#callTpl').value = a.callTpl ?? '{uso}\n{pavs}'; $('#callByGrp').checked = a.callByGrp !== false; $('#callSize').value = a.callSize || 0; $('#callH').value = a.callH ?? 2; $('#callBold').checked = a.callBold !== false;
   box.innerHTML = !(a.calls || []).length ? '<p class="hint">Nenhuma chamada.</p>' : a.calls.map((c, i) => { const its = callItemsOf(c); const auto = its.length ? callText(a, { ...c, txt: '' }, its).join(' · ') : '(elemento não está visível)'; const who = c.ref.t === 'grp' ? 'Grupo ' + ((S.view.exp?.groups || []).find((x) => x.id === c.ref.id)?.name || '?') : (its[0]?.name || its[0]?.usage || 'Elemento');
     return `<div class="annset"><p class="hint">${esc(who)} — ${esc(auto)}</p>
       <div class="field"><label for="callT${i}">Texto</label><div class="ctl"><textarea id="callT${i}" rows="2" data-callt="${i}" placeholder="padrão (campos: {uso} {pavs} …)">${esc(c.txt || '')}</textarea></div></div>
       <div class="field"><label for="callS${i}">Estilo</label><div class="ctl"><select id="callS${i}" data-calls="${i}"><option value="leader"${c.style === 'leader' ? ' selected' : ''}>Com linha de chamada</option><option value="over"${c.style === 'over' ? ' selected' : ''}>Sem linha, sobre o elemento</option><option value="face"${c.style === 'face' ? ' selected' : ''}>Colada na fachada</option></select></div></div>
       ${c.style === 'face' ? `<div class="field"><label for="callO${i}">Texto na fachada</label><div class="ctl"><select id="callO${i}" data-callo="${i}"><option value="h"${c.or !== 'v' ? ' selected' : ''}>Horizontal</option><option value="v"${c.or === 'v' ? ' selected' : ''}>Vertical</option></select></div></div><div class="field"><label for="callHH${i}">Altura do texto (m, vazio = padrão)</label><div class="ctl"><input type="number" id="callHH${i}" data-callh="${i}" min="0.2" step="0.1" value="${c.h || ''}"></div></div><div class="row"><button data-callfe="${i}">Usar a fachada mais visível</button></div>` : ''}
-      ${c.style === 'leader' ? `<div class="field"><label for="callSd${i}">Lado do texto</label><div class="ctl"><select id="callSd${i}" data-callsd="${i}"><option value="">Automático</option><option value="l"${c.side === 'l' ? ' selected' : ''}>Esquerda</option><option value="r"${c.side === 'r' ? ' selected' : ''}>Direita</option></select></div></div>` : ''}
+      ${c.style === 'leader' ? `<div class="field"><label for="callLd${i}">Linha</label><div class="ctl"><select id="callLd${i}" data-callld="${i}"><option value="">Padrão</option><option value="diag"${c.lead === 'diag' ? ' selected' : ''}>Inclinada</option><option value="h"${c.lead === 'h' ? ' selected' : ''}>Horizontal</option><option value="v"${c.lead === 'v' ? ' selected' : ''}>Vertical</option></select></div></div><div class="field"><label for="callVd${i}">Vertical para</label><div class="ctl"><select id="callVd${i}" data-callvd="${i}"><option value="">Padrão</option><option value="up"${c.vdir === 'up' ? ' selected' : ''}>Cima</option><option value="down"${c.vdir === 'down' ? ' selected' : ''}>Baixo</option></select></div></div><div class="field"><label for="callSd${i}">Lado do texto</label><div class="ctl"><select id="callSd${i}" data-callsd="${i}"><option value="">Padrão</option><option value="l"${c.side === 'l' ? ' selected' : ''}>Esquerda</option><option value="r"${c.side === 'r' ? ' selected' : ''}>Direita</option></select></div></div>` : ''}
       <div class="row"><button data-callrs="${i}">Voltar à posição automática</button><button data-calldel="${i}" aria-label="Remover a chamada ${i + 1}">Remover</button></div></div>`; }).join('');
 }
 function callBind() {
   const a = () => annS();
   $('#callStyle').onchange = (e) => { a().callStyle = e.target.value; $('#fCallOr').hidden = e.target.value !== 'face'; persist(); };
   $('#callOr').onchange = (e) => { a().callOr = e.target.value; persist(); };
+  $('#callLead').onchange = (e) => { a().callLead = e.target.value; $('#fCallVDir').hidden = e.target.value !== 'v'; annCommit(false); };
+  $('#callSide').onchange = (e) => { a().callSide = e.target.value; annCommit(false); };
+  $('#callVDir').onchange = (e) => { a().callVDir = e.target.value; annCommit(false); };
+  $('#callAlign').onchange = (e) => { const A = a(); A.callAlign = e.target.value; if (e.target.value !== 'free') { (A.calls || []).forEach((c) => { if ((c.style || 'leader') === 'leader') c.off = null; }); } annCommit(false); };
+  $('#callDist').onchange = (e) => { a().callDist = Math.max(0, +e.target.value || 0); annCommit(false); };
   $('#callTpl').onchange = (e) => { a().callTpl = e.target.value; annCommit(true); };
   $('#callByGrp').onchange = (e) => { a().callByGrp = e.target.checked; persist(); };
   $('#callSize').onchange = (e) => { a().callSize = Math.max(0, +e.target.value || 0); annCommit(false); };
@@ -2169,8 +2234,8 @@ function callBind() {
     for (const it of S.items) if (it.kind === 'prism' && set.has(String(it.id))) { callNew(A, { t: 'el', ids: [String(it.id)] }); n++; } if (!n) { toast('Nenhum volume na seleção.'); return; } A.on = true; toast(`${n} chamada(s) criada(s).`); annCommit(true); };
   $('#btnCallGrp').onclick = () => { const E = S.view.exp; if (!E?.groups?.length) { toast('Crie grupos na aba Explodir.'); return; } const A = a(); const have = new Set((A.calls || []).filter((c) => c.ref.t === 'grp').map((c) => c.ref.id)); let n = 0;
     for (const g of E.groups) if (!have.has(g.id)) { callNew(A, { t: 'grp', id: g.id }); n++; } A.on = true; toast(n ? `${n} chamada(s) criada(s).` : 'Todos os grupos já têm chamada.'); annCommit(true); };
-  $('#callList').onchange = (e) => { const t = e.target; const A = a(); const d = t.dataset; const i = +(d.callt ?? d.calls ?? d.callo ?? d.callh ?? d.callsd); const c = A.calls?.[i]; if (!c) return;
-    if (d.callt != null) { c.txt = t.value; annCommit(false); callsUI(); return; } if (d.calls != null) { c.style = t.value; c.off = null; } else if (d.callo != null) c.or = t.value; else if (d.callh != null) c.h = +t.value > 0 ? +t.value : null; else c.side = t.value || null;
+  $('#callList').onchange = (e) => { const t = e.target; const A = a(); const d = t.dataset; const i = +(d.callt ?? d.calls ?? d.callo ?? d.callh ?? d.callsd ?? d.callld ?? d.callvd); const c = A.calls?.[i]; if (!c) return;
+    if (d.callt != null) { c.txt = t.value; annCommit(false); callsUI(); return; } if (d.calls != null) { c.style = t.value; c.off = null; } else if (d.callo != null) c.or = t.value; else if (d.callh != null) c.h = +t.value > 0 ? +t.value : null; else if (d.callld != null) { c.lead = t.value || null; c.off = null; } else if (d.callvd != null) { c.vdir = t.value || null; c.off = null; } else { c.side = t.value || null; c.off = null; }
     annCommit(false); callsUI(); };
   $('#callList').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const A = a(); const d = b.dataset; const i = +(d.callrs ?? d.calldel ?? d.callfe); const c = A.calls?.[i]; if (!c) return;
     if (d.calldel != null) A.calls.splice(i, 1); else if (d.callrs != null) { c.off = null; } else { c.fe = null; c.p = null; } annCommit(false); callsUI(); };
